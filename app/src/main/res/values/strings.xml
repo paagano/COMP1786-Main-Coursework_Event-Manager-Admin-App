@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ========================================================= -->
+    <!-- APPLICATION INFORMATION                                   -->
+    <!-- ========================================================= -->
+
+    <string name="app_name">EventManagerAdminApp</string>
+    <string name="dashboard_title">EVENT MANAGER - Admin App</string>
+    <string name="student_identification">By Philip Agano - Banner ID: 1461592.</string>
+    <string name="dashboard_description">Conveniently organise your events in one place.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- DASHBOARD SUMMARY                                         -->
+    <!-- ========================================================= -->
+
+    <string name="total_events_label">TOTAL EVENTS</string>
+    <string name="event_count_zero">No events have been added yet.</string>
+    <string name="event_count_one">1 event added.</string>
+    <string name="event_count_multiple">%1$d events added.</string>
+
+    <string name="add_event_button">＋ Add Event</string>
+    <string name="your_events_heading">Your Events</string>
+
+
+    <!-- ========================================================= -->
+    <!-- EMPTY STATE                                               -->
+    <!-- ========================================================= -->
+
+    <string name="calendar_icon_description">Calendar icon</string>
+    <string name="empty_state_title">No events yet</string>
+    <string name="empty_state_message">Tap Add Event to create your first event.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- ADD / EDIT EVENT FORM                                     -->
+    <!-- ========================================================= -->
+
+    <string name="add_event_title">ADD NEW EVENT</string>
+    <string name="edit_event_title">EDIT EVENT</string>
+    <string name="add_event_description">Enter the details below to create an event.</string>
+    <string name="edit_event_description">Update the event details below.</string>
+
+    <string name="event_name_label">Event Name *</string>
+    <string name="event_name_hint">e.g. Annual Technology Conference</string>
+
+    <string name="event_date_label">Event Date *</string>
+    <string name="event_date_hint">Select event date</string>
+
+    <string name="event_location_label">Event Location *</string>
+    <string name="event_location_hint">e.g. Nairobi</string>
+
+    <string name="event_organiser_label">Event Organiser *</string>
+    <string name="event_organiser_hint">e.g. Events Committee</string>
+
+    <!-- Optional event fields introduced for the main coursework -->
+    <string name="event_description_label">Event Description (Optional)</string>
+    <string name="event_description_hint">Enter a description of the event</string>
+
+    <string name="event_contact_email_label">Contact Email (Optional)</string>
+    <string name="event_contact_email_hint">example@domain.com</string>
+
+    <string name="event_contact_phone_label">Contact Phone (Optional)</string>
+    <string name="event_contact_phone_hint">Enter a contact phone number</string>
+
+    <string name="event_type_label">Event Type *</string>
+
+    <string name="save_event_button">Save Event</string>
+    <string name="update_event_button">Update Event</string>
+    <string name="cancel_button">Cancel</string>
+    <string name="required_fields_note">Fields marked with * are required.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- EVENT CATEGORIES                                          -->
+    <!-- ========================================================= -->
+
+    <string-array name="event_types">
+        <item>@string/select_event_type</item>
+        <item>@string/event_type_conference</item>
+        <item>@string/event_type_workshop</item>
+        <item>@string/event_type_seminar</item>
+        <item>@string/event_type_social</item>
+        <item>@string/event_type_other</item>
+    </string-array>
+
+    <string name="select_event_type">Select event type</string>
+    <string name="event_type_conference">Conference</string>
+    <string name="event_type_workshop">Workshop</string>
+    <string name="event_type_seminar">Seminar</string>
+    <string name="event_type_social">Social</string>
+    <string name="event_type_other">Other</string>
+
+
+    <!-- ========================================================= -->
+    <!-- EVENT STATUS                                              -->
+    <!-- ========================================================= -->
+
+    <string name="event_status_label">Event Status *</string>
+    <string name="event_status_upcoming">Upcoming</string>
+    <string name="event_status_completed">Completed</string>
+    <string name="event_status_cancelled">Cancelled</string>
+
+    <string name="error_event_status_required">Please select an event status.</string>
+    <string name="error_event_status_invalid">Please select a valid event status.</string>
+
+    <string name="event_card_status">Status: %1$s</string>
+
+
+    <!-- ========================================================= -->
+    <!-- VALIDATION MESSAGES                                       -->
+    <!-- ========================================================= -->
+
+    <string name="error_event_name_required">Please enter the event name.</string>
+    <string name="error_event_date_required">Please select the event date.</string>
+    <string name="error_event_location_required">Please enter the event location.</string>
+    <string name="error_event_organiser_required">Please enter the event organiser.</string>
+    <string name="error_event_type_required">Please select an event type.</string>
+    <string name="error_event_type_invalid">Please select a valid event type.</string>
+    <string name="error_event_details_unavailable">Unable to load the event details.</string>
+
+    <string name="error_event_name_too_long">The event name must not exceed 100 characters.</string>
+    <string name="error_event_location_too_long">The event location must not exceed 150 characters.</string>
+    <string name="error_event_organiser_too_long">The event organiser must not exceed 100 characters.</string>
+    <string name="error_event_date_invalid">Please enter a valid event date in DD/MM/YYYY format.</string>
+
+    <!-- Optional fields: validate format only when a value is supplied -->
+    <string name="error_event_description_too_long">The event description must not exceed 1000 characters.</string>
+    <string name="error_event_contact_email_invalid">Please enter a valid contact email address.</string>
+    <string name="error_event_contact_email_too_long">The contact email must not exceed 254 characters.</string>
+    <string name="error_event_contact_phone_invalid">Please enter a valid contact phone number.</string>
+    <string name="error_event_contact_phone_too_long">The contact phone must not exceed 20 characters.</string>
+
+    <!-- Duplicate event validation -->
+    <string name="error_duplicate_event">An event with this name and date already exists.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- EVENT CARD LABELS                                         -->
+    <!-- ========================================================= -->
+
+    <string name="event_card_type">Event type: %1$s</string>
+    <string name="event_card_date">Date: %1$s</string>
+    <string name="event_card_location">Location: %1$s</string>
+    <string name="event_card_organiser">Organiser: %1$s</string>
+
+    <string name="event_card_description">Event Description: %1$s</string>
+    <string name="event_card_contact_email">Contact Email: %1$s</string>
+    <string name="event_card_contact_phone">Contact Phone: %1$s</string>
+
+    <string name="edit_event_action">Edit</string>
+    <string name="delete_event_action">Delete</string>
+    <string name="delete_event_content_description">Delete event: %1$s</string>
+    <string name="edit_event_content_description">Edit event: %1$s</string>
+
+
+    <!-- ========================================================= -->
+    <!-- EVENT CONFIRMATION                                        -->
+    <!-- ========================================================= -->
+
+    <string name="event_confirmation_title">Confirm Event Details</string>
+    <string name="event_confirmation_message">Review the event details below. Choose Confirm to save or Back to make changes.</string>
+    <string name="event_confirmation_confirm">Confirm and Save</string>
+    <string name="event_confirmation_back">Back to Edit</string>
+
+
+    <!-- ========================================================= -->
+    <!-- DELETE CONFIRMATION                                       -->
+    <!-- ========================================================= -->
+
+    <string name="delete_confirmation_title">Delete Event?</string>
+    <string name="delete_confirmation_message">Are you sure you want to delete "%1$s"?\n\nThis action cannot be undone.</string>
+    <string name="delete_confirmation_action">Delete</string>
+
+    <string name="event_deleted_successfully">Event deleted successfully.</string>
+    <string name="event_added_successfully">Event added successfully.</string>
+    <string name="event_updated_successfully">Event updated successfully.</string>
+    <string name="event_not_found">This event could not be found.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- DATABASE FEEDBACK                                         -->
+    <!-- ========================================================= -->
+
+    <string name="database_load_error">Unable to load events from the database.</string>
+    <string name="database_save_failed">Unable to save the event. Please try again.</string>
+    <string name="database_save_error">Unable to save the event. Please try again.</string>
+    <string name="database_update_error">Unable to update the event. Please try again.</string>
+    <string name="database_delete_error">Unable to delete the event. Please try again.</string>
+    <string name="database_initialisation_error">Unable to initialise the event database.</string>
+
+
+    <!-- ========================================================= -->
+    <!-- FORMATTED DATE                                            -->
+    <!-- ========================================================= -->
+
+    <string name="date_format">%1$02d/%2$02d/%3$04d</string>
+
+</resources>

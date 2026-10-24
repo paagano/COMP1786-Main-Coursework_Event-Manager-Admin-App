@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/addEventRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F7FB"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    tools:context=".AddEventActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="28dp">
+
+        <!-- Screen heading -->
+        <TextView
+            android:id="@+id/addEventTitleTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/add_event_title"
+            android:textColor="#1746A2"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <!-- Brief instructions for the form -->
+        <TextView
+            android:id="@+id/addEventDescriptionTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="22dp"
+            android:text="@string/add_event_description"
+            android:textColor="#64748B"
+            android:textSize="14sp" />
+
+        <!-- Event form card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FFFFFF"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <!-- 1. Event name -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/eventNameEditText"
+                android:text="@string/event_name_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventNameEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:hint="@string/event_name_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="100"
+                android:maxLines="1"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 2. Event description -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventDescriptionEditText"
+                android:text="@string/event_description_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventDescriptionEditText"
+                android:layout_width="match_parent"
+                android:layout_height="100dp"
+                android:layout_marginTop="4dp"
+                android:gravity="top|start"
+                android:hint="@string/event_description_hint"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLength="1000"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 3. Event type -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventTypeSpinner"
+                android:text="@string/event_type_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/eventTypeSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:entries="@array/event_types"
+                android:spinnerMode="dropdown" />
+
+            <!-- 4. Event date -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventDateEditText"
+                android:text="@string/event_date_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventDateEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:clickable="true"
+                android:cursorVisible="false"
+                android:focusable="false"
+                android:hint="@string/event_date_hint"
+                android:inputType="none"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 5. Event location -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventLocationEditText"
+                android:text="@string/event_location_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventLocationEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:hint="@string/event_location_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="150"
+                android:maxLines="1"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 6. Event organiser -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventOrganiserEditText"
+                android:text="@string/event_organiser_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventOrganiserEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:hint="@string/event_organiser_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="100"
+                android:maxLines="1"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 7. Optional contact email -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventContactEmailEditText"
+                android:text="@string/event_contact_email_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventContactEmailEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:hint="@string/event_contact_email_hint"
+                android:inputType="textEmailAddress"
+                android:maxLength="254"
+                android:maxLines="1"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 8. Optional contact phone -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:labelFor="@id/eventContactPhoneEditText"
+                android:text="@string/event_contact_phone_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/eventContactPhoneEditText"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="4dp"
+                android:hint="@string/event_contact_phone_hint"
+                android:inputType="phone"
+                android:maxLength="20"
+                android:maxLines="1"
+                android:padding="10dp"
+                android:textSize="15sp" />
+
+            <!-- 9. Event status -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/event_status_label"
+                android:textColor="#334155"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <!-- Horizontally aligned status choices -->
+            <RadioGroup
+                android:id="@+id/eventStatusRadioGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/statusUpcomingRadioButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="#2563EB"
+                    android:text="@string/event_status_upcoming"
+                    android:textColor="#334155"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/statusCompletedRadioButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="#2563EB"
+                    android:text="@string/event_status_completed"
+                    android:textColor="#334155"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/statusCancelledRadioButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="#2563EB"
+                    android:text="@string/event_status_cancelled"
+                    android:textColor="#334155"
+                    android:textSize="13sp" />
+
+            </RadioGroup>
+
+            <!-- Form feedback -->
+            <TextView
+                android:id="@+id/formErrorTextView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="#B91C1C"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- Save event -->
+            <Button
+                android:id="@+id/saveEventButton"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:backgroundTint="#2563EB"
+                android:text="@string/save_event_button"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <!-- Cancel -->
+            <Button
+                android:id="@+id/cancelEventButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#E2E8F0"
+                android:text="@string/cancel_button"
+                android:textColor="#1E293B"
+                android:textSize="14sp" />
+
+        </LinearLayout>
+
+        <!-- Reminder that all required fields must be completed -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="@string/required_fields_note"
+            android:textColor="#64748B"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+</ScrollView>
