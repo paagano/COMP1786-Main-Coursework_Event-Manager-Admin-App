@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/searchEventsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F7FB"
+    android:orientation="vertical"
+    android:padding="20dp"
+    tools:context=".SearchEventsActivity">
+
+    <!-- Fixed search screen heading -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/search_events_title"
+        android:textColor="#1746A2"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/search_events_description"
+        android:textColor="#64748B"
+        android:textSize="14sp" />
+
+    <!-- Basic search field remains visible -->
+    <EditText
+        android:id="@+id/eventSearchEditText"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginTop="14dp"
+        android:background="@android:drawable/edit_text"
+        android:hint="@string/search_events_hint"
+        android:imeOptions="actionSearch"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:singleLine="true" />
+
+    <!-- Clickable Advanced Search header -->
+    <LinearLayout
+        android:id="@+id/advancedSearchHeader"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:background="#E8EEF8"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:contentDescription="@string/advanced_search_expand_description">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/advanced_search_title"
+            android:textColor="#1746A2"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/advancedSearchToggleIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/advanced_search_expand_indicator"
+            android:textColor="#1746A2"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+    <!-- Collapsible content: Event Date and Organiser filters -->
+    <LinearLayout
+        android:id="@+id/advancedSearchContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="#FFFFFF"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <!-- Event Date subsection -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/advanced_search_date_label"
+            android:textColor="#334155"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/selectedDateTextView"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/advanced_search_no_date_selected"
+                android:textColor="#64748B"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/selectDateButton"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:backgroundTint="#E2E8F0"
+                android:text="@string/advanced_search_choose_date"
+                android:textAllCaps="false"
+                android:textColor="#172B4D"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/clearDateButton"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="#E2E8F0"
+                android:text="@string/advanced_search_clear_date"
+                android:textAllCaps="false"
+                android:textColor="#172B4D"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <!-- Organiser subsection -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/advanced_search_organiser_label"
+            android:textColor="#334155"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/organiserSearchEditText"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="4dp"
+            android:background="@android:drawable/edit_text"
+            android:hint="@string/advanced_search_organiser_hint"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true" />
+
+    </LinearLayout>
+
+    <!-- Reset stays visible even when Advanced Search is collapsed -->
+    <Button
+        android:id="@+id/clearSearchButton"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="#E2E8F0"
+        android:text="@string/advanced_search_reset_filters"
+        android:textAllCaps="false"
+        android:textColor="#172B4D" />
+
+    <!-- Results count remains visible above the scrollable results -->
+    <TextView
+        android:id="@+id/searchResultsSummaryTextView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="8dp"
+        android:textColor="#475569"
+        android:textSize="14sp"
+        tools:text="3 events found" />
+
+    <!-- Only the event results scroll -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/searchResultsListView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:clipToPadding="false"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="10dp"
+            android:paddingBottom="8dp"
+            android:scrollbars="vertical" />
+
+        <TextView
+            android:id="@+id/searchEmptyStateTextView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="24dp"
+            android:text="@string/search_events_empty"
+            android:textColor="#64748B"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- Fixed bottom navigation button -->
+    <Button
+        android:id="@+id/searchBackButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#E2E8F0"
+        android:text="@string/back_to_dashboard_button"
+        android:textAllCaps="false"
+        android:textColor="#172B4D"
+        android:textSize="14sp" />
+
+</LinearLayout>

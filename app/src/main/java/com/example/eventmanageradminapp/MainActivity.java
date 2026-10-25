@@ -33,6 +33,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView totalEventsTextView;
     private TextView eventSummaryTextView;
     private Button addEventButton;
+    private Button manageSessionsButton;
+    private Button searchEventsButton;
     private View emptyStateLayout;
     private LinearLayout eventListLayout;
 
@@ -67,6 +69,8 @@ public class MainActivity extends AppCompatActivity {
 
         registerEventFormResultHandler();
         configureAddEventButton();
+        configureManageSessionsButton();
+        configureSearchEventsButton();
 
         loadEventsFromDatabase();
     }
@@ -113,6 +117,12 @@ public class MainActivity extends AppCompatActivity {
 
         addEventButton =
                 findViewById(R.id.addEventButton);
+
+        manageSessionsButton =
+                findViewById(R.id.manageSessionsButton);
+
+        searchEventsButton =
+                findViewById(R.id.searchEventsButton);
 
         emptyStateLayout =
                 findViewById(R.id.emptyStateLayout);
@@ -186,6 +196,7 @@ public class MainActivity extends AppCompatActivity {
                                 R.string.error_duplicate_event,
                                 Toast.LENGTH_LONG
                         ).show();
+
                         // Return to the form so the user can correct the details.
                         reopenEventForm(event, isEditMode);
                         return;
@@ -212,6 +223,7 @@ public class MainActivity extends AppCompatActivity {
 
             boolean sameName = savedEvent.getName() != null
                     && savedEvent.getName().trim().equalsIgnoreCase(name.trim());
+
             boolean sameDate = savedEvent.getDate() != null
                     && savedEvent.getDate().trim().equalsIgnoreCase(date.trim());
 
@@ -230,21 +242,35 @@ public class MainActivity extends AppCompatActivity {
     private void showEventConfirmation(Event event, boolean isEditMode) {
 
         StringBuilder details = new StringBuilder();
-        details.append(getString(R.string.event_card_type, event.getType())).append("\n");
-        details.append(getString(R.string.event_card_date, event.getDate())).append("\n");
-        details.append(getString(R.string.event_card_location, event.getLocation())).append("\n");
-        details.append(getString(R.string.event_card_organiser, event.getOrganiser())).append("\n");
+
+        details.append(getString(R.string.event_card_type, event.getType()))
+                .append("\n");
+
+        details.append(getString(R.string.event_card_date, event.getDate()))
+                .append("\n");
+
+        details.append(getString(R.string.event_card_location, event.getLocation()))
+                .append("\n");
+
+        details.append(getString(R.string.event_card_organiser, event.getOrganiser()))
+                .append("\n");
+
         details.append(getString(R.string.event_card_status, event.getStatus()));
 
-        if (event.getDescription() != null && !event.getDescription().trim().isEmpty()) {
+        if (event.getDescription() != null
+                && !event.getDescription().trim().isEmpty()) {
             details.append("\n").append(getString(
                     R.string.event_card_description, event.getDescription()));
         }
-        if (event.getContactEmail() != null && !event.getContactEmail().trim().isEmpty()) {
+
+        if (event.getContactEmail() != null
+                && !event.getContactEmail().trim().isEmpty()) {
             details.append("\n").append(getString(
                     R.string.event_card_contact_email, event.getContactEmail()));
         }
-        if (event.getContactPhone() != null && !event.getContactPhone().trim().isEmpty()) {
+
+        if (event.getContactPhone() != null
+                && !event.getContactPhone().trim().isEmpty()) {
             details.append("\n").append(getString(
                     R.string.event_card_contact_phone, event.getContactPhone()));
         }
@@ -267,17 +293,21 @@ public class MainActivity extends AppCompatActivity {
     private void saveConfirmedEvent(Event event, boolean isEditMode) {
 
         if (isEditMode) {
+
             boolean updated = databaseHelper.updateEvent(event);
 
             if (updated) {
                 loadEventsFromDatabase();
+
                 Toast.makeText(this, R.string.event_updated_successfully,
                         Toast.LENGTH_SHORT).show();
             } else {
                 Toast.makeText(this, R.string.database_update_error,
                         Toast.LENGTH_LONG).show();
             }
+
         } else {
+
             Event newEvent = new Event(
                     event.getName(), event.getDate(), event.getLocation(),
                     event.getOrganiser(), event.getType(), event.getStatus(),
@@ -288,6 +318,7 @@ public class MainActivity extends AppCompatActivity {
 
             if (insertedId != -1) {
                 loadEventsFromDatabase();
+
                 Toast.makeText(this, R.string.event_added_successfully,
                         Toast.LENGTH_SHORT).show();
             } else {
@@ -337,6 +368,37 @@ public class MainActivity extends AppCompatActivity {
             );
 
             eventFormLauncher.launch(intent);
+        });
+    }
+
+    // ---------------------------------------------------------------
+    // MANAGE SESSIONS BUTTON
+    // ---------------------------------------------------------------
+
+    private void configureManageSessionsButton() {
+
+        manageSessionsButton.setOnClickListener(view -> {
+
+            Intent intent = new Intent(
+                    MainActivity.this,
+                    ManageSessionsActivity.class
+            );
+
+            startActivity(intent);
+        });
+    }
+
+    // ---------------------------------------------------------------
+    // SEARCH EVENTS BUTTON
+    // ---------------------------------------------------------------
+
+    private void configureSearchEventsButton() {
+        searchEventsButton.setOnClickListener(view -> {
+            Intent intent = new Intent(
+                    MainActivity.this,
+                    SearchEventsActivity.class
+            );
+            startActivity(intent);
         });
     }
 
@@ -486,12 +548,17 @@ public class MainActivity extends AppCompatActivity {
         card.addView(nameView);
 
         // Optional event description
-        if (event.getDescription() != null && !event.getDescription().trim().isEmpty()) {
+        if (event.getDescription() != null
+                && !event.getDescription().trim().isEmpty()) {
+
             TextView descriptionView = new TextView(this);
+
             descriptionView.setText(getString(
                     R.string.event_card_description, event.getDescription()));
+
             descriptionView.setTextSize(14);
             descriptionView.setTextColor(Color.rgb(75, 85, 99));
+
             addCardDetail(card, descriptionView, 8);
         }
 
@@ -500,6 +567,7 @@ public class MainActivity extends AppCompatActivity {
         typeView.setText(
                 getString(R.string.event_card_type, event.getType())
         );
+
         typeView.setTextSize(13);
         typeView.setTextColor(Color.rgb(37, 99, 235));
 
@@ -510,6 +578,7 @@ public class MainActivity extends AppCompatActivity {
         dateView.setText(
                 getString(R.string.event_card_date, event.getDate())
         );
+
         dateView.setTextSize(14);
         dateView.setTextColor(Color.rgb(75, 85, 99));
 
@@ -523,6 +592,7 @@ public class MainActivity extends AppCompatActivity {
                         event.getLocation()
                 )
         );
+
         locationView.setTextSize(14);
         locationView.setTextColor(Color.rgb(75, 85, 99));
 
@@ -536,27 +606,38 @@ public class MainActivity extends AppCompatActivity {
                         event.getOrganiser()
                 )
         );
+
         organiserView.setTextSize(14);
         organiserView.setTextColor(Color.rgb(75, 85, 99));
 
         addCardDetail(card, organiserView, 8);
 
         // Optional event contact details
-        if (event.getContactEmail() != null && !event.getContactEmail().trim().isEmpty()) {
+        if (event.getContactEmail() != null
+                && !event.getContactEmail().trim().isEmpty()) {
+
             TextView emailView = new TextView(this);
+
             emailView.setText(getString(
                     R.string.event_card_contact_email, event.getContactEmail()));
+
             emailView.setTextSize(14);
             emailView.setTextColor(Color.rgb(75, 85, 99));
+
             addCardDetail(card, emailView, 8);
         }
 
-        if (event.getContactPhone() != null && !event.getContactPhone().trim().isEmpty()) {
+        if (event.getContactPhone() != null
+                && !event.getContactPhone().trim().isEmpty()) {
+
             TextView phoneView = new TextView(this);
+
             phoneView.setText(getString(
                     R.string.event_card_contact_phone, event.getContactPhone()));
+
             phoneView.setTextSize(14);
             phoneView.setTextColor(Color.rgb(75, 85, 99));
+
             addCardDetail(card, phoneView, 8);
         }
 
@@ -565,21 +646,37 @@ public class MainActivity extends AppCompatActivity {
         statusView.setText(
                 getString(R.string.event_card_status, event.getStatus())
         );
+
         statusView.setTextSize(14);
         statusView.setTextColor(getStatusColor(event.getStatus()));
         statusView.setTypeface(null, Typeface.BOLD);
 
         addCardDetail(card, statusView, 8);
 
+        // Number of sessions linked to this event.
+        int sessionCount = databaseHelper.getSessionCountForEvent(event.getId());
+        TextView sessionCountView = new TextView(this);
+        sessionCountView.setText(getResources().getQuantityString(
+                R.plurals.event_card_session_count, sessionCount, sessionCount));
+        sessionCountView.setTextSize(13);
+        sessionCountView.setTextColor(Color.rgb(23, 70, 162));
+        sessionCountView.setTypeface(null, Typeface.BOLD);
+        addCardDetail(card, sessionCountView, 8);
+
+        // Tapping the event card opens sessions belonging to this event.
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(view -> openEventSessions(event));
+
         // -----------------------------------------------------------
-        // EDIT AND DELETE ACTIONS
+        // VIEW SESSIONS, EDIT AND DELETE BUTTONS
+        // Explicit actions make the event card easier to understand.
+        // Styled consistently with the Manage Sessions page.
         // -----------------------------------------------------------
 
         LinearLayout actionLayout = new LinearLayout(this);
         actionLayout.setOrientation(LinearLayout.HORIZONTAL);
-        actionLayout.setGravity(
-                Gravity.END | Gravity.CENTER_VERTICAL
-        );
+        actionLayout.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout.LayoutParams actionParams =
                 new LinearLayout.LayoutParams(
@@ -587,74 +684,95 @@ public class MainActivity extends AppCompatActivity {
                         LinearLayout.LayoutParams.WRAP_CONTENT
                 );
 
-        actionParams.topMargin = dpToPixels(6);
+        actionParams.topMargin = dpToPixels(12);
         actionLayout.setLayoutParams(actionParams);
 
-        // Edit action
-        TextView editAction = new TextView(this);
-        editAction.setText(R.string.edit_event_action);
-        editAction.setTextSize(12);
-        editAction.setTextColor(Color.rgb(37, 99, 235));
-        editAction.setGravity(Gravity.CENTER);
-        editAction.setClickable(true);
-        editAction.setFocusable(true);
+        // View Sessions button
+        Button viewSessionsButton = new Button(this);
+        viewSessionsButton.setText(R.string.view_sessions_button);
+        viewSessionsButton.setAllCaps(false);
+        viewSessionsButton.setTextSize(12);
+        viewSessionsButton.setMinHeight(dpToPixels(44));
+        viewSessionsButton.setMinimumHeight(dpToPixels(44));
 
-        editAction.setContentDescription(
-                getString(
-                        R.string.edit_event_content_description,
-                        event.getName()
-                )
+        LinearLayout.LayoutParams viewSessionsParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        dpToPixels(48),
+                        1
+                );
+
+        viewSessionsParams.rightMargin = dpToPixels(4);
+        viewSessionsButton.setLayoutParams(viewSessionsParams);
+        viewSessionsButton.setOnClickListener(
+                view -> openEventSessions(event)
         );
 
-        editAction.setPadding(
-                dpToPixels(12),
-                dpToPixels(6),
-                dpToPixels(12),
-                dpToPixels(6)
-        );
+        // Edit button
+        Button editButton = new Button(this);
+        editButton.setText(R.string.edit_event_action);
+        editButton.setAllCaps(false);
+        editButton.setTextSize(12);
+        editButton.setMinHeight(dpToPixels(44));
+        editButton.setMinimumHeight(dpToPixels(44));
 
-        applySelectableBackground(editAction);
+        LinearLayout.LayoutParams editParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        dpToPixels(48),
+                        1
+                );
 
-        editAction.setOnClickListener(
+        editParams.rightMargin = dpToPixels(4);
+        editButton.setLayoutParams(editParams);
+        editButton.setOnClickListener(
                 view -> openEditEventForm(event)
         );
 
-        actionLayout.addView(editAction);
-
-        // Delete action
-        TextView deleteAction = new TextView(this);
-        deleteAction.setText(R.string.delete_event_action);
-        deleteAction.setTextSize(12);
-        deleteAction.setTextColor(Color.rgb(185, 55, 55));
-        deleteAction.setGravity(Gravity.CENTER);
-        deleteAction.setClickable(true);
-        deleteAction.setFocusable(true);
-
-        deleteAction.setContentDescription(
-                getString(
-                        R.string.delete_event_content_description,
-                        event.getName()
+        // Delete button
+        Button deleteButton = new Button(this);
+        deleteButton.setText(R.string.delete_event_action);
+        deleteButton.setAllCaps(false);
+        deleteButton.setTextSize(12);
+        deleteButton.setMinHeight(dpToPixels(44));
+        deleteButton.setMinimumHeight(dpToPixels(44));
+        deleteButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        Color.rgb(190, 45, 45)
                 )
         );
+        deleteButton.setTextColor(Color.WHITE);
 
-        deleteAction.setPadding(
-                dpToPixels(12),
-                dpToPixels(6),
-                dpToPixels(4),
-                dpToPixels(6)
-        );
+        LinearLayout.LayoutParams deleteParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        dpToPixels(48),
+                        1
+                );
 
-        applySelectableBackground(deleteAction);
-
-        deleteAction.setOnClickListener(
+        deleteButton.setLayoutParams(deleteParams);
+        deleteButton.setOnClickListener(
                 view -> showDeleteConfirmation(event)
         );
 
-        actionLayout.addView(deleteAction);
+        actionLayout.addView(viewSessionsButton);
+        actionLayout.addView(editButton);
+        actionLayout.addView(deleteButton);
 
         card.addView(actionLayout);
 
         return card;
+    }
+
+    // ---------------------------------------------------------------
+    // OPEN SESSIONS FOR A SELECTED EVENT
+    // ---------------------------------------------------------------
+
+    private void openEventSessions(Event event) {
+        Intent intent = new Intent(MainActivity.this, ManageSessionsActivity.class);
+        intent.putExtra(ManageSessionsActivity.EXTRA_EVENT_ID, event.getId());
+        intent.putExtra(ManageSessionsActivity.EXTRA_EVENT_NAME, event.getName());
+        startActivity(intent);
     }
 
     // ---------------------------------------------------------------

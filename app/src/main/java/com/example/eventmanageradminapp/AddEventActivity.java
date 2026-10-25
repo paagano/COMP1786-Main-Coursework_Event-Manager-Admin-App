@@ -2,18 +2,23 @@ package com.example.eventmanageradminapp;
 
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.Patterns;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.util.Calendar;
 import java.util.Locale;
@@ -45,6 +50,8 @@ public class AddEventActivity extends AppCompatActivity {
     private Button saveEventButton;
     private Button cancelEventButton;
 
+    private ScrollView formScrollView;
+
     // Activity state.
     private String selectedDate;
     private long eventId = 0;
@@ -53,9 +60,16 @@ public class AddEventActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Resize the available form area when the keyboard opens.
+        getWindow().setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        );
+
         setContentView(R.layout.activity_add_event);
 
         initialiseViews();
+        configureWindowInsets();
 
         Intent intent = getIntent();
         isEditMode = intent.hasExtra("event_id");
@@ -79,13 +93,19 @@ public class AddEventActivity extends AppCompatActivity {
             eventStatusRadioGroup.clearCheck();
         }
 
-        eventDateEditText.setOnClickListener(
-                view -> showDatePicker()
-        );
+        eventDateEditText.setOnClickListener(view -> {
+            clearFieldError(eventDateEditText);
+            showDatePicker();
+        });
 
         eventStatusRadioGroup.setOnCheckedChangeListener(
                 (group, checkedId) -> hideValidationError()
         );
+
+        eventTypeSpinner.setOnTouchListener((view, motionEvent) -> {
+            hideValidationError();
+            return false;
+        });
 
         saveEventButton.setOnClickListener(
                 view -> validateAndReturnEvent()
@@ -95,6 +115,50 @@ public class AddEventActivity extends AppCompatActivity {
             setResult(RESULT_CANCELED);
             finish();
         });
+    }
+
+    // ---------------------------------------------------------------
+    // WINDOW INSETS
+    // ---------------------------------------------------------------
+
+    /**
+     * Keeps the header below the status bar and the bottom action bar
+     * clear of the system navigation area.
+     */
+    private void configureWindowInsets() {
+
+        View rootView = findViewById(R.id.addEventRoot);
+        View headerView = findViewById(R.id.addEventHeader);
+        View actionBarView = findViewById(R.id.addEventActionBar);
+
+        final int headerTopPadding = headerView.getPaddingTop();
+        final int actionBarBottomPadding =
+                actionBarView.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
+
+            Insets systemBars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+            );
+
+            headerView.setPadding(
+                    headerView.getPaddingLeft(),
+                    headerTopPadding + systemBars.top,
+                    headerView.getPaddingRight(),
+                    headerView.getPaddingBottom()
+            );
+
+            actionBarView.setPadding(
+                    actionBarView.getPaddingLeft(),
+                    actionBarView.getPaddingTop(),
+                    actionBarView.getPaddingRight(),
+                    actionBarBottomPadding + systemBars.bottom
+            );
+
+            return insets;
+        });
+
+        ViewCompat.requestApplyInsets(rootView);
     }
 
     // ---------------------------------------------------------------
@@ -119,7 +183,6 @@ public class AddEventActivity extends AppCompatActivity {
         eventOrganiserEditText =
                 findViewById(R.id.eventOrganiserEditText);
 
-        // Optional fields added for the main coursework.
         eventDescriptionEditText =
                 findViewById(R.id.eventDescriptionEditText);
 
@@ -152,6 +215,12 @@ public class AddEventActivity extends AppCompatActivity {
 
         cancelEventButton =
                 findViewById(R.id.cancelEventButton);
+
+        formScrollView =
+                findViewById(R.id.addEventFormScrollView);
+
+        // Keep the legacy feedback view hidden. Text fields use setError().
+        hideValidationError();
     }
 
     // ---------------------------------------------------------------
@@ -160,9 +229,7 @@ public class AddEventActivity extends AppCompatActivity {
 
     private void populateFormForEditing(Intent intent) {
 
-        eventNameEditText.setText(
-                intent.getStringExtra("event_name")
-        );
+        eventNameEditText.setText(intent.getStringExtra("event_name"));
 
         selectedDate = intent.getStringExtra("event_date");
         eventDateEditText.setText(selectedDate);
@@ -199,9 +266,6 @@ public class AddEventActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Returns an optional intent value as an empty string when absent.
-     */
     private String getOptionalExtra(Intent intent, String key) {
         String value = intent.getStringExtra(key);
         return value == null ? "" : value;
@@ -264,6 +328,7 @@ public class AddEventActivity extends AppCompatActivity {
                             Integer.parseInt(parts[0])
                     );
                 }
+
             } catch (NumberFormatException ignored) {
                 calendar = Calendar.getInstance();
             }
@@ -286,7 +351,7 @@ public class AddEventActivity extends AppCompatActivity {
                     );
 
                     eventDateEditText.setText(selectedDate);
-                    hideValidationError();
+                    clearFieldError(eventDateEditText);
                 },
                 year,
                 month,
@@ -302,6 +367,10 @@ public class AddEventActivity extends AppCompatActivity {
 
     private void validateAndReturnEvent() {
 
+        // Clear old errors before validating again.
+        clearAllFieldErrors();
+        hideValidationError();
+
         String name = eventNameEditText.getText()
                 .toString().trim();
 
@@ -311,7 +380,6 @@ public class AddEventActivity extends AppCompatActivity {
         String organiser = eventOrganiserEditText.getText()
                 .toString().trim();
 
-        // Optional values are allowed to remain empty.
         String description = eventDescriptionEditText.getText()
                 .toString().trim();
 
@@ -323,62 +391,78 @@ public class AddEventActivity extends AppCompatActivity {
 
         // Event name.
         if (name.isEmpty()) {
-            showValidationError(R.string.error_event_name_required);
-            eventNameEditText.requestFocus();
+            showFieldError(
+                    eventNameEditText,
+                    R.string.error_event_name_required
+            );
             return;
         }
 
         if (name.length() > 100) {
-            showValidationError(R.string.error_event_name_too_long);
-            eventNameEditText.requestFocus();
+            showFieldError(
+                    eventNameEditText,
+                    R.string.error_event_name_too_long
+            );
             return;
         }
 
         // Event date.
         if (selectedDate == null || selectedDate.isEmpty()) {
-            showValidationError(R.string.error_event_date_required);
-            eventDateEditText.requestFocus();
+            showFieldError(
+                    eventDateEditText,
+                    R.string.error_event_date_required
+            );
             return;
         }
 
         if (!isValidDate(selectedDate)) {
-            showValidationError(R.string.error_event_date_invalid);
-            eventDateEditText.requestFocus();
+            showFieldError(
+                    eventDateEditText,
+                    R.string.error_event_date_invalid
+            );
             return;
         }
 
         // Event location.
         if (location.isEmpty()) {
-            showValidationError(R.string.error_event_location_required);
-            eventLocationEditText.requestFocus();
+            showFieldError(
+                    eventLocationEditText,
+                    R.string.error_event_location_required
+            );
             return;
         }
 
         if (location.length() > 150) {
-            showValidationError(R.string.error_event_location_too_long);
-            eventLocationEditText.requestFocus();
+            showFieldError(
+                    eventLocationEditText,
+                    R.string.error_event_location_too_long
+            );
             return;
         }
 
         // Event organiser.
         if (organiser.isEmpty()) {
-            showValidationError(R.string.error_event_organiser_required);
-            eventOrganiserEditText.requestFocus();
+            showFieldError(
+                    eventOrganiserEditText,
+                    R.string.error_event_organiser_required
+            );
             return;
         }
 
         if (organiser.length() > 100) {
-            showValidationError(R.string.error_event_organiser_too_long);
-            eventOrganiserEditText.requestFocus();
+            showFieldError(
+                    eventOrganiserEditText,
+                    R.string.error_event_organiser_too_long
+            );
             return;
         }
 
         // Optional description.
         if (description.length() > 1000) {
-            showValidationError(
+            showFieldError(
+                    eventDescriptionEditText,
                     R.string.error_event_description_too_long
             );
-            eventDescriptionEditText.requestFocus();
             return;
         }
 
@@ -386,18 +470,18 @@ public class AddEventActivity extends AppCompatActivity {
         if (!contactEmail.isEmpty()) {
 
             if (contactEmail.length() > 254) {
-                showValidationError(
+                showFieldError(
+                        eventContactEmailEditText,
                         R.string.error_event_contact_email_too_long
                 );
-                eventContactEmailEditText.requestFocus();
                 return;
             }
 
             if (!Patterns.EMAIL_ADDRESS.matcher(contactEmail).matches()) {
-                showValidationError(
+                showFieldError(
+                        eventContactEmailEditText,
                         R.string.error_event_contact_email_invalid
                 );
-                eventContactEmailEditText.requestFocus();
                 return;
             }
         }
@@ -406,58 +490,70 @@ public class AddEventActivity extends AppCompatActivity {
         if (!contactPhone.isEmpty()) {
 
             if (contactPhone.length() > 20) {
-                showValidationError(
+                showFieldError(
+                        eventContactPhoneEditText,
                         R.string.error_event_contact_phone_too_long
                 );
-                eventContactPhoneEditText.requestFocus();
                 return;
             }
 
             if (!isValidPhone(contactPhone)) {
-                showValidationError(
+                showFieldError(
+                        eventContactPhoneEditText,
                         R.string.error_event_contact_phone_invalid
                 );
-                eventContactPhoneEditText.requestFocus();
                 return;
             }
         }
 
         // Event type.
         if (eventTypeSpinner.getSelectedItemPosition() <= 0) {
-            showValidationError(R.string.error_event_type_required);
-            eventTypeSpinner.requestFocus();
+            showControlError(
+                    eventTypeSpinner,
+                    R.string.error_event_type_required
+            );
             return;
         }
 
         Object selectedItem = eventTypeSpinner.getSelectedItem();
 
         if (selectedItem == null) {
-            showValidationError(R.string.error_event_type_required);
+            showControlError(
+                    eventTypeSpinner,
+                    R.string.error_event_type_required
+            );
             return;
         }
 
         String type = selectedItem.toString();
 
         if (!isValidEventType(type)) {
-            showValidationError(R.string.error_event_type_invalid);
-            eventTypeSpinner.requestFocus();
+            showControlError(
+                    eventTypeSpinner,
+                    R.string.error_event_type_invalid
+            );
             return;
         }
 
-        // Event status: the user must explicitly select a status.
+        // Event status.
         int checkedId =
                 eventStatusRadioGroup.getCheckedRadioButtonId();
 
         if (checkedId == -1) {
-            showValidationError(R.string.error_event_status_required);
-            eventStatusRadioGroup.requestFocus();
+            showControlError(
+                    eventStatusRadioGroup,
+                    R.string.error_event_status_required
+            );
             return;
         }
 
         RadioButton selectedRadioButton = findViewById(checkedId);
 
         if (selectedRadioButton == null) {
-            showValidationError(R.string.error_event_status_required);
+            showControlError(
+                    eventStatusRadioGroup,
+                    R.string.error_event_status_required
+            );
             return;
         }
 
@@ -465,8 +561,10 @@ public class AddEventActivity extends AppCompatActivity {
                 selectedRadioButton.getText().toString().trim();
 
         if (!isValidEventStatus(status)) {
-            showValidationError(R.string.error_event_status_invalid);
-            eventStatusRadioGroup.requestFocus();
+            showControlError(
+                    eventStatusRadioGroup,
+                    R.string.error_event_status_invalid
+            );
             return;
         }
 
@@ -493,6 +591,147 @@ public class AddEventActivity extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------------
+    // FIELD-SPECIFIC VALIDATION FEEDBACK
+    // ---------------------------------------------------------------
+
+    /**
+     * Displays the error against the relevant EditText and scrolls
+     * the field into view. The bottom feedback view is never used here.
+     */
+    private void showFieldError(EditText field, int messageResourceId) {
+
+        hideValidationError();
+
+        field.setError(getString(messageResourceId));
+        field.requestFocus();
+
+        scrollFieldIntoView(field);
+    }
+
+    /**
+     * Shows feedback for Spinner and RadioGroup controls beside the
+     * corresponding control rather than at the bottom of the form.
+     */
+    private void showControlError(View control, int messageResourceId) {
+
+        hideValidationError();
+
+        TextView localErrorView = findOrCreateControlErrorView(control);
+        localErrorView.setText(messageResourceId);
+        localErrorView.setVisibility(View.VISIBLE);
+
+        scrollFieldIntoView(control);
+    }
+
+    /**
+     * Finds or creates a small validation message directly after the
+     * Spinner or RadioGroup. This avoids using the old bottom message.
+     */
+    private TextView findOrCreateControlErrorView(View control) {
+
+        int errorViewId;
+
+        if (control.getId() == R.id.eventTypeSpinner) {
+            errorViewId = R.id.eventTypeErrorTextView;
+        } else {
+            errorViewId = R.id.eventStatusErrorTextView;
+        }
+
+        View existingView = findViewById(errorViewId);
+
+        if (existingView instanceof TextView) {
+            return (TextView) existingView;
+        }
+
+        TextView errorView = new TextView(this);
+        errorView.setId(errorViewId);
+        errorView.setTextColor(
+                getResources().getColor(android.R.color.holo_red_dark)
+        );
+        errorView.setTextSize(12);
+        errorView.setPadding(
+                dpToPixels(4),
+                dpToPixels(4),
+                dpToPixels(4),
+                dpToPixels(4)
+        );
+
+        android.view.ViewGroup parent =
+                (android.view.ViewGroup) control.getParent();
+
+        int index = parent.indexOfChild(control);
+        parent.addView(errorView, index + 1);
+
+        return errorView;
+    }
+
+    /**
+     * Scrolls the selected field or control into view.
+     */
+    private void scrollFieldIntoView(View field) {
+
+        if (formScrollView == null || field == null) {
+            return;
+        }
+
+        field.post(() -> {
+
+            Rect bounds = new Rect();
+            field.getDrawingRect(bounds);
+
+            formScrollView.offsetDescendantRectToMyCoords(
+                    field,
+                    bounds
+            );
+
+            int topMargin = dpToPixels(32);
+
+            int desiredScrollY = Math.max(
+                    0,
+                    bounds.top - topMargin
+            );
+
+            formScrollView.smoothScrollTo(0, desiredScrollY);
+        });
+    }
+
+    private int dpToPixels(int dp) {
+        return Math.round(
+                dp * getResources().getDisplayMetrics().density
+        );
+    }
+
+    /**
+     * Clears validation errors from all text fields.
+     */
+    private void clearAllFieldErrors() {
+
+        eventNameEditText.setError(null);
+        eventDateEditText.setError(null);
+        eventLocationEditText.setError(null);
+        eventOrganiserEditText.setError(null);
+        eventDescriptionEditText.setError(null);
+        eventContactEmailEditText.setError(null);
+        eventContactPhoneEditText.setError(null);
+
+        clearControlError(R.id.eventTypeErrorTextView);
+        clearControlError(R.id.eventStatusErrorTextView);
+    }
+
+    private void clearControlError(int viewId) {
+        View view = findViewById(viewId);
+
+        if (view instanceof TextView) {
+            view.setVisibility(View.GONE);
+        }
+    }
+
+    private void clearFieldError(EditText field) {
+        field.setError(null);
+        hideValidationError();
+    }
+
+    // ---------------------------------------------------------------
     // VALIDATION HELPERS
     // ---------------------------------------------------------------
 
@@ -516,8 +755,7 @@ public class AddEventActivity extends AppCompatActivity {
     }
 
     /**
-     * Validates a date using the required DD/MM/YYYY format and
-     * rejects impossible calendar dates.
+     * Validates a date using DD/MM/YYYY and rejects impossible dates.
      */
     private boolean isValidDate(String date) {
 
@@ -547,7 +785,7 @@ public class AddEventActivity extends AppCompatActivity {
 
     /**
      * Accepts common international phone-number characters.
-     * Requires 7 to 15 digits, allowing spaces, +, brackets and hyphens.
+     * Requires 7 to 15 digits.
      */
     private boolean isValidPhone(String phone) {
 
@@ -556,16 +794,23 @@ public class AddEventActivity extends AppCompatActivity {
         }
 
         String digitsOnly = phone.replaceAll("\\D", "");
-        return digitsOnly.length() >= 7 && digitsOnly.length() <= 15;
+
+        return digitsOnly.length() >= 7
+                && digitsOnly.length() <= 15;
     }
 
+    /**
+     * Kept for compatibility with existing listeners.
+     * It deliberately never displays errors at the bottom of the form.
+     */
     private void showValidationError(int messageResourceId) {
-        formErrorTextView.setText(messageResourceId);
-        formErrorTextView.setVisibility(View.VISIBLE);
+        hideValidationError();
     }
 
     private void hideValidationError() {
-        formErrorTextView.setText("");
-        formErrorTextView.setVisibility(View.GONE);
+        if (formErrorTextView != null) {
+            formErrorTextView.setText("");
+            formErrorTextView.setVisibility(View.GONE);
+        }
     }
 }

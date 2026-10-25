@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/addEditSessionRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F7FB"
+    android:orientation="vertical"
+    android:clipToPadding="false"
+    tools:context=".AddEditSessionActivity">
+
+    <!-- Fixed header: remains visible while form fields scroll -->
+    <LinearLayout
+        android:id="@+id/sessionFormHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp"
+        android:background="#F4F7FB"
+        android:elevation="2dp">
+
+        <!-- Form heading -->
+        <TextView
+            android:id="@+id/sessionFormTitleTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/add_session_title"
+            android:textColor="#1746A2"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/sessionFormDescriptionTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:text="@string/add_session_description"
+            android:textColor="#667085"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/session_required_fields_note"
+            android:textColor="#667085"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+    <!-- Scrollable form fields -->
+    <ScrollView
+        android:id="@+id/sessionFormScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="false"
+        android:clipToPadding="false"
+        android:scrollbars="vertical"
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="16dp">
+
+            <!-- Session name -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/session_name_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/sessionNameEditText"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/edit_text"
+                android:hint="@string/session_name_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="150"
+                android:paddingHorizontal="12dp"
+                android:singleLine="true" />
+
+            <!-- Session time -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_time_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <!-- Start and end time pickers displayed side by side -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <!-- Start time: opens the native Android Time Picker -->
+                <TextView
+                    android:id="@+id/sessionStartTimeTextView"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@android:drawable/edit_text"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:hint="@string/session_start_time_hint"
+                    android:paddingHorizontal="8dp"
+                    android:textColor="#172B4D"
+                    android:textSize="14sp" />
+
+                <!-- End time: opens the native Android Time Picker -->
+                <TextView
+                    android:id="@+id/sessionEndTimeTextView"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@android:drawable/edit_text"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:hint="@string/session_end_time_hint"
+                    android:paddingHorizontal="8dp"
+                    android:textColor="#172B4D"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <!-- Parent event -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_event_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/sessionEventSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/btn_dropdown"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:spinnerMode="dropdown" />
+
+            <!-- Speaker (optional) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_speaker_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/sessionSpeakerEditText"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/edit_text"
+                android:hint="@string/session_speaker_hint"
+                android:inputType="textCapWords"
+                android:maxLength="150"
+                android:paddingHorizontal="12dp" />
+
+            <!-- Room (optional) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_room_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/sessionRoomEditText"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/edit_text"
+                android:hint="@string/session_room_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="100"
+                android:paddingHorizontal="12dp" />
+
+            <!-- Session type -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_type_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/sessionTypeSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/btn_dropdown"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:spinnerMode="dropdown" />
+
+            <!-- Session description (optional) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/session_description_label"
+                android:textColor="#172B4D"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/sessionDescriptionEditText"
+                android:layout_width="match_parent"
+                android:layout_height="96dp"
+                android:layout_marginTop="5dp"
+                android:background="@android:drawable/edit_text"
+                android:gravity="top|start"
+                android:hint="@string/session_description_hint"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLength="1000"
+                android:padding="12dp"
+                android:scrollbars="vertical" />
+
+            <!-- Validation note -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/session_form_validation_note"
+                android:textColor="#667085"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+    </ScrollView>
+
+    <!-- Fixed bottom action bar -->
+    <LinearLayout
+        android:id="@+id/sessionFormActionBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="8dp"
+        android:background="#F4F7FB"
+        android:elevation="4dp">
+
+        <Button
+            android:id="@+id/saveSessionButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:backgroundTint="#6550A4"
+            android:text="@string/save_session_button"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/cancelSessionButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="#E2E8F0"
+            android:text="@string/cancel_button"
+            android:textAllCaps="false"
+            android:textColor="#172B4D"
+            android:textSize="14sp" />
+
+    </LinearLayout>
+
+</LinearLayout>

@@ -10,7 +10,6 @@
     <string name="student_identification">By Philip Agano - Banner ID: 1461592.</string>
     <string name="dashboard_description">Conveniently organise your events in one place.</string>
 
-
     <!-- ========================================================= -->
     <!-- DASHBOARD SUMMARY                                         -->
     <!-- ========================================================= -->
@@ -23,7 +22,6 @@
     <string name="add_event_button">＋ Add Event</string>
     <string name="your_events_heading">Your Events</string>
 
-
     <!-- ========================================================= -->
     <!-- EMPTY STATE                                               -->
     <!-- ========================================================= -->
@@ -32,13 +30,12 @@
     <string name="empty_state_title">No events yet</string>
     <string name="empty_state_message">Tap Add Event to create your first event.</string>
 
-
     <!-- ========================================================= -->
     <!-- ADD / EDIT EVENT FORM                                     -->
     <!-- ========================================================= -->
 
-    <string name="add_event_title">ADD NEW EVENT</string>
-    <string name="edit_event_title">EDIT EVENT</string>
+    <string name="add_event_title">Add New Event</string>
+    <string name="edit_event_title">Edit Event</string>
     <string name="add_event_description">Enter the details below to create an event.</string>
     <string name="edit_event_description">Update the event details below.</string>
 
@@ -54,7 +51,7 @@
     <string name="event_organiser_label">Event Organiser *</string>
     <string name="event_organiser_hint">e.g. Events Committee</string>
 
-    <!-- Optional event fields introduced for the main coursework -->
+    <!-- Optional event fields -->
     <string name="event_description_label">Event Description (Optional)</string>
     <string name="event_description_hint">Enter a description of the event</string>
 
@@ -71,18 +68,17 @@
     <string name="cancel_button">Cancel</string>
     <string name="required_fields_note">Fields marked with * are required.</string>
 
-
     <!-- ========================================================= -->
     <!-- EVENT CATEGORIES                                          -->
     <!-- ========================================================= -->
 
     <string-array name="event_types">
-        <item>@string/select_event_type</item>
-        <item>@string/event_type_conference</item>
-        <item>@string/event_type_workshop</item>
-        <item>@string/event_type_seminar</item>
-        <item>@string/event_type_social</item>
-        <item>@string/event_type_other</item>
+        <item>Select event type</item>
+        <item>Conference</item>
+        <item>Workshop</item>
+        <item>Seminar</item>
+        <item>Social</item>
+        <item>Other</item>
     </string-array>
 
     <string name="select_event_type">Select event type</string>
@@ -91,7 +87,6 @@
     <string name="event_type_seminar">Seminar</string>
     <string name="event_type_social">Social</string>
     <string name="event_type_other">Other</string>
-
 
     <!-- ========================================================= -->
     <!-- EVENT STATUS                                              -->
@@ -106,7 +101,6 @@
     <string name="error_event_status_invalid">Please select a valid event status.</string>
 
     <string name="event_card_status">Status: %1$s</string>
-
 
     <!-- ========================================================= -->
     <!-- VALIDATION MESSAGES                                       -->
@@ -125,16 +119,13 @@
     <string name="error_event_organiser_too_long">The event organiser must not exceed 100 characters.</string>
     <string name="error_event_date_invalid">Please enter a valid event date in DD/MM/YYYY format.</string>
 
-    <!-- Optional fields: validate format only when a value is supplied -->
     <string name="error_event_description_too_long">The event description must not exceed 1000 characters.</string>
     <string name="error_event_contact_email_invalid">Please enter a valid contact email address.</string>
     <string name="error_event_contact_email_too_long">The contact email must not exceed 254 characters.</string>
     <string name="error_event_contact_phone_invalid">Please enter a valid contact phone number.</string>
     <string name="error_event_contact_phone_too_long">The contact phone must not exceed 20 characters.</string>
 
-    <!-- Duplicate event validation -->
     <string name="error_duplicate_event">An event with this name and date already exists.</string>
-
 
     <!-- ========================================================= -->
     <!-- EVENT CARD LABELS                                         -->
@@ -149,11 +140,10 @@
     <string name="event_card_contact_email">Contact Email: %1$s</string>
     <string name="event_card_contact_phone">Contact Phone: %1$s</string>
 
-    <string name="edit_event_action">Edit</string>
-    <string name="delete_event_action">Delete</string>
+    <string name="edit_event_action">Edit Event</string>
+    <string name="delete_event_action">Delete Event</string>
     <string name="delete_event_content_description">Delete event: %1$s</string>
     <string name="edit_event_content_description">Edit event: %1$s</string>
-
 
     <!-- ========================================================= -->
     <!-- EVENT CONFIRMATION                                        -->
@@ -164,20 +154,18 @@
     <string name="event_confirmation_confirm">Confirm and Save</string>
     <string name="event_confirmation_back">Back to Edit</string>
 
-
     <!-- ========================================================= -->
     <!-- DELETE CONFIRMATION                                       -->
     <!-- ========================================================= -->
 
     <string name="delete_confirmation_title">Delete Event?</string>
-    <string name="delete_confirmation_message">Are you sure you want to delete "%1$s"?\n\nThis action cannot be undone.</string>
+    <string name="delete_confirmation_message">Are you sure you want to delete \"%1$s\"?\n\nThis action cannot be undone.</string>
     <string name="delete_confirmation_action">Delete</string>
 
     <string name="event_deleted_successfully">Event deleted successfully.</string>
     <string name="event_added_successfully">Event added successfully.</string>
     <string name="event_updated_successfully">Event updated successfully.</string>
     <string name="event_not_found">This event could not be found.</string>
-
 
     <!-- ========================================================= -->
     <!-- DATABASE FEEDBACK                                         -->
@@ -190,11 +178,183 @@
     <string name="database_delete_error">Unable to delete the event. Please try again.</string>
     <string name="database_initialisation_error">Unable to initialise the event database.</string>
 
-
     <!-- ========================================================= -->
     <!-- FORMATTED DATE                                            -->
     <!-- ========================================================= -->
 
     <string name="date_format">%1$02d/%2$02d/%3$04d</string>
+
+    <!-- ========================================================= -->
+    <!-- MANAGE SESSIONS SCREEN                                    -->
+    <!-- ========================================================= -->
+
+    <string name="manage_sessions_title">Manage Sessions</string>
+    <string name="manage_sessions_description">Create, organise and manage the sessions for your events.</string>
+
+    <string name="total_sessions_label">TOTAL SESSIONS</string>
+    <string name="session_count_initial">0</string>
+    <string name="session_count_zero">No sessions have been added yet.</string>
+    <string name="session_count_one">1 session added.</string>
+    <string name="session_count_multiple">%1$d sessions added.</string>
+
+    <string name="add_session_button">＋ Add Session</string>
+    <string name="saved_sessions_heading">Saved Sessions</string>
+
+    <string name="sessions_icon_description">Sessions icon</string>
+    <string name="empty_sessions_title">No sessions yet</string>
+    <string name="empty_sessions_message">Tap Add Session to create your first session.</string>
+    <string name="search_sessions_hint">Search sessions by name or description</string>
+    <string name="search_sessions_no_results">No matching sessions found.</string>
+    <string name="clear_search_button">Clear</string>
+
+    <string name="add_session_next_step_message">The Add Session form will be connected in the next step.</string>
+
+    <!-- Session card details -->
+    <string name="session_card_id">Session ID: %1$d</string>
+    <string name="session_card_time">Time: %1$s</string>
+    <string name="session_card_type">Type: %1$s</string>
+    <string name="session_card_speaker">Speaker: %1$s</string>
+    <string name="session_card_room">Room: %1$s</string>
+    <string name="session_card_description">Description: %1$s</string>
+    <string name="manage_sessions_button">Manage Sessions</string>
+    <string name="back_to_dashboard_button">← Back to Dashboard</string>
+
+    <!-- ========================================================= -->
+    <!-- ADD / EDIT SESSION FORM                                   -->
+    <!-- ========================================================= -->
+
+    <string name="add_session_title">Add New Session</string>
+    <string name="edit_session_title">Edit Session</string>
+    <string name="add_session_description">Enter the details below to create a session.</string>
+    <string name="edit_session_description">Update the session details below.</string>
+
+    <string name="session_required_fields_note">Fields marked with * are required.</string>
+
+    <string name="session_name_label">Session Name *</string>
+    <string name="session_name_hint">e.g. Introduction to Mobile Development</string>
+
+    <string name="session_time_label">Session Time *</string>
+    <string name="session_time_hint">e.g. 09:00 AM - 10:30 AM</string>
+
+    <string name="session_speaker_label">Speaker (Optional)</string>
+    <string name="session_speaker_hint">Enter the speaker\'s name</string>
+
+    <string name="session_room_label">Room (Optional)</string>
+    <string name="session_room_hint">e.g. Room 101</string>
+
+    <string name="session_type_label">Session Type *</string>
+
+    <string-array name="session_types">
+        <item>Select session type</item>
+        <item>Workshop</item>
+        <item>Presentation</item>
+        <item>Panel Discussion</item>
+        <item>Networking</item>
+        <item>Keynote</item>
+        <item>Other</item>
+    </string-array>
+
+    <string name="select_session_type">Select session type</string>
+    <string name="session_type_workshop">Workshop</string>
+    <string name="session_type_presentation">Presentation</string>
+    <string name="session_type_panel_discussion">Panel Discussion</string>
+    <string name="session_type_networking">Networking</string>
+    <string name="session_type_keynote">Keynote</string>
+    <string name="session_type_other">Other</string>
+
+    <string name="session_description_label">Description (Optional)</string>
+    <string name="session_description_hint">Enter a description of the session</string>
+
+    <string name="session_form_validation_note">Please complete all required fields before saving.</string>
+
+    <string name="save_session_button">Save Session</string>
+    <string name="update_session_button">Update Session</string>
+    <string name="cancel_session_button">Cancel</string>
+
+    <string name="error_session_name_required">Please enter the session name.</string>
+    <string name="error_session_time_required">Please enter the session time.</string>
+    <string name="error_session_type_required">Please select a session type.</string>
+    <string name="error_session_name_too_long">The session name must not exceed 150 characters.</string>
+    <string name="error_session_time_too_long">The session time must not exceed 100 characters.</string>
+    <string name="error_session_speaker_too_long">The speaker name must not exceed 150 characters.</string>
+    <string name="error_session_room_too_long">The room must not exceed 100 characters.</string>
+    <string name="error_session_description_too_long">The session description must not exceed 1000 characters.</string>
+
+    <string name="session_saved_successfully">Session saved successfully.</string>
+    <string name="session_updated_successfully">Session updated successfully.</string>
+    <string name="session_save_failed">Unable to save the session. Please try again.</string>
+    <string name="session_update_failed">Unable to update the session. Please try again.</string>
+    <string name="session_not_found">The selected session could not be found.</string>
+
+    <!-- Session edit and delete actions -->
+    <string name="edit_session_button">Edit</string>
+    <string name="delete_session_button">Delete</string>
+    <string name="delete_session_confirmation_title">Delete Session</string>
+    <string name="delete_session_confirmation_message">Are you sure you want to delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="session_deleted_successfully">Session deleted successfully.</string>
+    <string name="session_delete_failed">Unable to delete the session. Please try again.</string>
+
+    <!-- Event and Session Relationship -->
+    <string name="session_event_label">Parent Event *</string>
+    <string name="select_event_for_session">Select an event</string>
+    <string name="no_events_available_for_sessions">No events are available. Please create an event before adding a session.</string>
+    <string name="error_session_event_required">Please select the event for this session.</string>
+    <string name="error_session_event_no_longer_exists">The selected event no longer exists. Please select an available event.</string>
+
+    <string name="view_sessions_button">View Sessions</string>
+    <string name="sessions_for_event_title">Sessions for: %1$s</string>
+    <string name="session_card_event">Event: %1$s</string>
+
+    <string name="session_start_time_hint">Select start time</string>
+    <string name="session_end_time_hint">Select end time</string>
+    <string name="error_session_end_must_follow_start">End time must be later than start time.</string>
+
+    <plurals name="event_card_session_count">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+
+    <!-- ========================================================= -->
+    <!-- SEARCH EVENTS                                              -->
+    <!-- ========================================================= -->
+
+    <string name="search_events_button">Search Events</string>
+    <string name="search_events_title">Search Events</string>
+    <string name="search_events_description">Search saved events by name or description. Enter a few letters to find matching events.</string>
+    <string name="search_events_hint">Enter event name or description</string>
+    <string name="search_events_empty">No events to display. Try another search or add an event.</string>
+    <string name="search_events_no_results">No matching events found.</string>
+    <string name="search_events_details_close">Close</string>
+    <string name="view_details_button">View Details</string>
+
+    <plurals name="search_events_result_count">
+        <item quantity="one">%1$d event found</item>
+        <item quantity="other">%1$d events found</item>
+    </plurals>
+
+    <!-- ========================================================= -->
+    <!-- ADVANCED EVENT SEARCH - REQUIREMENT D3                     -->
+    <!-- ========================================================= -->
+
+    <string name="advanced_search_title">Advanced Search</string>
+    <string name="advanced_search_description">Narrow event results using the event date and organiser.</string>
+    <string name="advanced_search_date_label">Event date</string>
+    <string name="advanced_search_no_date_selected">Any date</string>
+    <string name="advanced_search_choose_date">Choose Date</string>
+    <string name="advanced_search_clear_date">Clear Date</string>
+    <string name="advanced_search_selected_date">Selected date: %1$s</string>
+    <string name="advanced_search_remove_date">Remove date filter</string>
+    <string name="advanced_search_organiser_label">Organiser</string>
+    <string name="advanced_search_organiser_hint">Enter organiser name</string>
+    <string name="advanced_search_reset_filters">Reset All Filters</string>
+
+    <!-- Advanced Search expand/collapse controls -->
+    <string name="advanced_search_expand_indicator">▼</string>
+    <string name="advanced_search_collapse_indicator">▲</string>
+    <string name="advanced_search_expand_description">Expand Advanced Search filters</string>
+    <string name="advanced_search_collapse_description">Collapse Advanced Search filters</string>
+
+    <string name="event_details_title">Event Details</string>
+    <string name="session_details_title">Session Details</string>
 
 </resources>
