@@ -357,4 +357,14 @@
     <string name="event_details_title">Event Details</string>
     <string name="session_details_title">Session Details</string>
 
+    <string name="sync_to_cloud_button">Sync to Cloud</string>
+    <string name="cloud_sync_ready">Cloud sync ready. Your local changes are saved on this device.</string>
+    <string name="cloud_sync_starting">Establishing network connection and preparing cloud synchronisation...</string>
+    <string name="cloud_sync_no_changes">Already synchronised. No pending changes to upload.</string>
+    <string name="cloud_sync_progress">Synchronising: %1$d of %2$d operations completed. Successful: %3$d. Failed: %4$d.</string>
+    <string name="cloud_sync_completed">Cloud sync finished. Successful: %1$d. Failed: %2$d. Still pending: %3$d.</string>
+    <string name="cloud_sync_failed">Cloud synchronisation failed: %1$s</string>
+
+
+
 </resources>

@@ -22,7 +22,6 @@
         android:paddingBottom="10dp"
         android:background="#F4F7FB">
 
-        <!-- Application Title Header -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -121,7 +120,6 @@
             android:gravity="center"
             android:weightSum="2">
 
-            <!-- Search Events Button -->
             <Button
                 android:id="@+id/searchEventsButton"
                 android:layout_width="0dp"
@@ -135,7 +133,6 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <!-- Manage Sessions Button -->
             <Button
                 android:id="@+id/manageSessionsButton"
                 android:layout_width="0dp"
@@ -150,6 +147,68 @@
                 android:textStyle="bold" />
 
         </LinearLayout>
+
+        <!-- Cloud synchronisation actions displayed side by side -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:weightSum="2">
+
+            <!-- Upload queued SQLite changes to Firestore -->
+            <Button
+                android:id="@+id/syncToCloudButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="3dp"
+                android:backgroundTint="#0F766E"
+                android:text="@string/sync_to_cloud_button"
+                android:textColor="#FFFFFF"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <!-- Download Firestore events and sessions into SQLite -->
+            <Button
+                android:id="@+id/syncFromCloudButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="3dp"
+                android:backgroundTint="#0F766E"
+                android:text="Sync from Cloud"
+                android:textColor="#FFFFFF"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- Visible synchronisation progress -->
+        <ProgressBar
+            android:id="@+id/cloudSyncProgressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_marginTop="8dp"
+            android:max="100"
+            android:progress="0"
+            android:indeterminate="false"
+            android:visibility="gone" />
+
+        <!-- Synchronisation status and result -->
+        <TextView
+            android:id="@+id/cloudSyncStatusTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/cloud_sync_ready"
+            android:textColor="#475569"
+            android:textSize="12sp"
+            android:visibility="visible" />
 
     </LinearLayout>
 
@@ -173,7 +232,6 @@
             android:paddingEnd="20dp"
             android:paddingBottom="24dp">
 
-            <!-- Your Events Section Heading -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

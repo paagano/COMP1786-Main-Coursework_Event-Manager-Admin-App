@@ -25,7 +25,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Database configuration.
     private static final String DATABASE_NAME = "event_manager.db";
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
 
     // ---------------------------------------------------------------
     // EVENTS TABLE
@@ -87,6 +87,32 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     ")";
 
     // ---------------------------------------------------------------
+    // FIRESTORE SYNCHRONISATION QUEUE
+    // ---------------------------------------------------------------
+
+    private static final String TABLE_SYNC_QUEUE = "sync_queue";
+    private static final String COLUMN_SYNC_QUEUE_ID = "queue_id";
+    private static final String COLUMN_SYNC_ENTITY_TYPE = "entity_type";
+    private static final String COLUMN_SYNC_ENTITY_ID = "entity_id";
+    private static final String COLUMN_SYNC_OPERATION = "operation";
+    private static final String COLUMN_SYNC_CREATED_AT = "created_at";
+
+    public static final String ENTITY_EVENT = "event";
+    public static final String ENTITY_SESSION = "session";
+    public static final String OPERATION_UPSERT = "UPSERT";
+    public static final String OPERATION_DELETE = "DELETE";
+
+    private static final String CREATE_SYNC_QUEUE_TABLE =
+            "CREATE TABLE " + TABLE_SYNC_QUEUE + " (" +
+                    COLUMN_SYNC_QUEUE_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    COLUMN_SYNC_ENTITY_TYPE + " TEXT NOT NULL, " +
+                    COLUMN_SYNC_ENTITY_ID + " INTEGER NOT NULL, " +
+                    COLUMN_SYNC_OPERATION + " TEXT NOT NULL, " +
+                    COLUMN_SYNC_CREATED_AT + " INTEGER NOT NULL DEFAULT (strftime('%s','now')), " +
+                    "UNIQUE(" + COLUMN_SYNC_ENTITY_TYPE + ", " + COLUMN_SYNC_ENTITY_ID + ")" +
+                    ")";
+
+    // ---------------------------------------------------------------
     // DATABASE INITIALISATION AND MIGRATION
     // ---------------------------------------------------------------
 
@@ -104,6 +130,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(CREATE_EVENTS_TABLE);
         db.execSQL(CREATE_SESSIONS_TABLE);
+        db.execSQL(CREATE_SYNC_QUEUE_TABLE);
     }
 
     /**
@@ -111,6 +138,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      *
      * Version 1 to 2: adds optional event fields.
      * Version 2 to 3: creates the sessions table.
+     * Version 3 to 4: creates a persistent sync queue and queues existing
+     *                 events and sessions for their initial cloud upload.
      */
     @Override
     public void onUpgrade(
@@ -138,6 +167,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (oldVersion < 3) {
             db.execSQL(CREATE_SESSIONS_TABLE);
         }
+
+        if (oldVersion < 4) {
+            db.execSQL(CREATE_SYNC_QUEUE_TABLE);
+            enqueueExistingRecordsForInitialSync(db);
+        }
     }
 
     // ---------------------------------------------------------------
@@ -157,8 +191,20 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = eventToContentValues(event);
+        long eventId = -1;
 
-        return db.insert(TABLE_EVENTS, null, values);
+        db.beginTransaction();
+        try {
+            eventId = db.insert(TABLE_EVENTS, null, values);
+            if (eventId != -1) {
+                enqueueSyncOperation(db, ENTITY_EVENT, eventId, OPERATION_UPSERT);
+                db.setTransactionSuccessful();
+            }
+        } finally {
+            db.endTransaction();
+        }
+
+        return eventId;
     }
 
     /**
@@ -387,6 +433,148 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+
+    /**
+     * Applies an event downloaded from Firestore without adding it to the
+     * upload queue. Remote changes must not create a push/pull loop.
+     */
+    public boolean applyRemoteEvent(Event event) {
+        if (event == null || event.getId() <= 0) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = eventToContentValues(event);
+        db.beginTransaction();
+        try {
+            int updated = db.update(
+                    TABLE_EVENTS, values, COLUMN_ID + " = ?",
+                    new String[]{String.valueOf(event.getId())}
+            );
+
+            if (updated == 0) {
+                values.put(COLUMN_ID, event.getId());
+                long inserted = db.insertWithOnConflict(
+                        TABLE_EVENTS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+                );
+                if (inserted == -1) {
+                    return false;
+                }
+            }
+
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Applies a remote event deletion locally without creating an upload
+     * operation. Linked sessions are removed in the same transaction.
+     */
+    public boolean deleteRemoteEvent(long eventId) {
+        if (eventId <= 0) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete(
+                    TABLE_SESSIONS,
+                    COLUMN_SESSION_EVENT_ID + " = ?",
+                    new String[]{String.valueOf(eventId)}
+            );
+            db.delete(
+                    TABLE_EVENTS,
+                    COLUMN_ID + " = ?",
+                    new String[]{String.valueOf(eventId)}
+            );
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Applies a session downloaded from Firestore without adding it to the
+     * upload queue. A linked session is only accepted if its event exists.
+     */
+    public boolean applyRemoteSession(Session session) {
+        if (session == null || session.getId() <= 0 || session.getEventId() < 0) {
+            return false;
+        }
+        if (session.getEventId() > 0 && !eventExists(session.getEventId())) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = sessionToContentValues(session);
+        db.beginTransaction();
+        try {
+            int updated = db.update(
+                    TABLE_SESSIONS, values, COLUMN_SESSION_ID + " = ?",
+                    new String[]{String.valueOf(session.getId())}
+            );
+
+            if (updated == 0) {
+                values.put(COLUMN_SESSION_ID, session.getId());
+                long inserted = db.insertWithOnConflict(
+                        TABLE_SESSIONS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+                );
+                if (inserted == -1) {
+                    return false;
+                }
+            }
+
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Applies a remote session deletion locally without queueing an upload.
+     */
+    public boolean deleteRemoteSession(long sessionId) {
+        if (sessionId <= 0) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete(
+                TABLE_SESSIONS,
+                COLUMN_SESSION_ID + " = ?",
+                new String[]{String.valueOf(sessionId)}
+        );
+        return true;
+    }
+
+    /**
+     * Returns true when this record has a local change waiting to be pushed.
+     * Pull operations use this to avoid overwriting unsynchronised local work.
+     */
+    public boolean hasPendingSyncOperation(String entityType, long entityId) {
+        if ((!ENTITY_EVENT.equals(entityType) && !ENTITY_SESSION.equals(entityType))
+                || entityId <= 0) {
+            return false;
+        }
+
+        try (Cursor cursor = getReadableDatabase().query(
+                TABLE_SYNC_QUEUE,
+                new String[]{COLUMN_SYNC_QUEUE_ID},
+                COLUMN_SYNC_ENTITY_TYPE + " = ? AND " +
+                        COLUMN_SYNC_ENTITY_ID + " = ?",
+                new String[]{entityType, String.valueOf(entityId)},
+                null, null, null, "1"
+        )) {
+            return cursor.moveToFirst();
+        }
+    }
+
     /**
      * Updates an existing event using its database ID.
      *
@@ -400,15 +588,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = eventToContentValues(event);
+        boolean updated = false;
 
-        int rowsUpdated = db.update(
-                TABLE_EVENTS,
-                values,
-                COLUMN_ID + " = ?",
-                new String[]{String.valueOf(event.getId())}
-        );
+        db.beginTransaction();
+        try {
+            int rowsUpdated = db.update(
+                    TABLE_EVENTS,
+                    values,
+                    COLUMN_ID + " = ?",
+                    new String[]{String.valueOf(event.getId())}
+            );
 
-        return rowsUpdated > 0;
+            if (rowsUpdated > 0) {
+                enqueueSyncOperation(db, ENTITY_EVENT, event.getId(), OPERATION_UPSERT);
+                db.setTransactionSuccessful();
+                updated = true;
+            }
+        } finally {
+            db.endTransaction();
+        }
+
+        return updated;
     }
 
     /**
@@ -432,11 +632,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         boolean deleted = false;
 
         db.beginTransaction();
-
         try {
             // Confirm the event exists before attempting deletion.
-            int eventCount = 0;
-
             try (Cursor cursor = db.query(
                     TABLE_EVENTS,
                     new String[]{COLUMN_ID},
@@ -447,23 +644,36 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     null,
                     "1"
             )) {
-                if (cursor.moveToFirst()) {
-                    eventCount = 1;
+                if (!cursor.moveToFirst()) {
+                    return false;
                 }
             }
 
-            if (eventCount == 0) {
-                return false;
+            // Preserve deletion records for every linked session before removing it.
+            try (Cursor cursor = db.query(
+                    TABLE_SESSIONS,
+                    new String[]{COLUMN_SESSION_ID},
+                    COLUMN_SESSION_EVENT_ID + " = ?",
+                    new String[]{String.valueOf(eventId)},
+                    null,
+                    null,
+                    null
+            )) {
+                while (cursor.moveToNext()) {
+                    long sessionId = cursor.getLong(0);
+                    enqueueSyncOperation(db, ENTITY_SESSION, sessionId, OPERATION_DELETE);
+                }
             }
 
-            // Delete all sessions linked to this event first.
+            // Queue the event deletion before removing the local row.
+            enqueueSyncOperation(db, ENTITY_EVENT, eventId, OPERATION_DELETE);
+
             db.delete(
                     TABLE_SESSIONS,
                     COLUMN_SESSION_EVENT_ID + " = ?",
                     new String[]{String.valueOf(eventId)}
             );
 
-            // Delete the event itself.
             int rowsDeleted = db.delete(
                     TABLE_EVENTS,
                     COLUMN_ID + " = ?",
@@ -474,7 +684,6 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 db.setTransactionSuccessful();
                 deleted = true;
             }
-
         } finally {
             db.endTransaction();
         }
@@ -531,8 +740,20 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = sessionToContentValues(session);
+        long sessionId = -1;
 
-        return db.insert(TABLE_SESSIONS, null, values);
+        db.beginTransaction();
+        try {
+            sessionId = db.insert(TABLE_SESSIONS, null, values);
+            if (sessionId != -1) {
+                enqueueSyncOperation(db, ENTITY_SESSION, sessionId, OPERATION_UPSERT);
+                db.setTransactionSuccessful();
+            }
+        } finally {
+            db.endTransaction();
+        }
+
+        return sessionId;
     }
 
     /**
@@ -716,15 +937,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = sessionToContentValues(session);
+        boolean updated = false;
 
-        int rowsUpdated = db.update(
-                TABLE_SESSIONS,
-                values,
-                COLUMN_SESSION_ID + " = ?",
-                new String[]{String.valueOf(session.getId())}
-        );
+        db.beginTransaction();
+        try {
+            int rowsUpdated = db.update(
+                    TABLE_SESSIONS,
+                    values,
+                    COLUMN_SESSION_ID + " = ?",
+                    new String[]{String.valueOf(session.getId())}
+            );
 
-        return rowsUpdated > 0;
+            if (rowsUpdated > 0) {
+                enqueueSyncOperation(db, ENTITY_SESSION, session.getId(), OPERATION_UPSERT);
+                db.setTransactionSuccessful();
+                updated = true;
+            }
+        } finally {
+            db.endTransaction();
+        }
+
+        return updated;
     }
 
     /**
@@ -739,14 +972,26 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         SQLiteDatabase db = getWritableDatabase();
+        boolean deleted = false;
 
-        int rowsDeleted = db.delete(
-                TABLE_SESSIONS,
-                COLUMN_SESSION_ID + " = ?",
-                new String[]{String.valueOf(sessionId)}
-        );
+        db.beginTransaction();
+        try {
+            int rowsDeleted = db.delete(
+                    TABLE_SESSIONS,
+                    COLUMN_SESSION_ID + " = ?",
+                    new String[]{String.valueOf(sessionId)}
+            );
 
-        return rowsDeleted > 0;
+            if (rowsDeleted > 0) {
+                enqueueSyncOperation(db, ENTITY_SESSION, sessionId, OPERATION_DELETE);
+                db.setTransactionSuccessful();
+                deleted = true;
+            }
+        } finally {
+            db.endTransaction();
+        }
+
+        return deleted;
     }
 
     /**
@@ -801,6 +1046,156 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         return values;
+    }
+
+    // ---------------------------------------------------------------
+    // FIRESTORE SYNCHRONISATION QUEUE OPERATIONS
+    // ---------------------------------------------------------------
+
+    /**
+     * Represents one queued cloud synchronisation operation.
+     * Document IDs can be formed consistently from entityType and entityId.
+     */
+    public static class PendingSyncOperation {
+        private final long queueId;
+        private final String entityType;
+        private final long entityId;
+        private final String operation;
+
+        public PendingSyncOperation(long queueId, String entityType,
+                                    long entityId, String operation) {
+            this.queueId = queueId;
+            this.entityType = entityType;
+            this.entityId = entityId;
+            this.operation = operation;
+        }
+
+        public long getQueueId() { return queueId; }
+        public String getEntityType() { return entityType; }
+        public long getEntityId() { return entityId; }
+        public String getOperation() { return operation; }
+    }
+
+    /**
+     * Adds or replaces the pending operation for a record. Keeping one latest
+     * operation per record prevents a long queue of redundant updates.
+     * Call this with the same SQLite transaction as the local data change.
+     */
+    private void enqueueSyncOperation(SQLiteDatabase db, String entityType,
+                                      long entityId, String operation) {
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_SYNC_ENTITY_TYPE, entityType);
+        values.put(COLUMN_SYNC_ENTITY_ID, entityId);
+        values.put(COLUMN_SYNC_OPERATION, operation);
+        values.put(COLUMN_SYNC_CREATED_AT, System.currentTimeMillis() / 1000L);
+
+        db.insertWithOnConflict(
+                TABLE_SYNC_QUEUE,
+                null,
+                values,
+                SQLiteDatabase.CONFLICT_REPLACE
+        );
+    }
+
+    /**
+     * Queues all records already present when a version 3 database is upgraded.
+     * This ensures existing local data is included in the first cloud sync.
+     */
+    private void enqueueExistingRecordsForInitialSync(SQLiteDatabase db) {
+        try (Cursor cursor = db.query(
+                TABLE_EVENTS,
+                new String[]{COLUMN_ID},
+                null, null, null, null, null
+        )) {
+            while (cursor.moveToNext()) {
+                enqueueSyncOperation(db, ENTITY_EVENT, cursor.getLong(0), OPERATION_UPSERT);
+            }
+        }
+
+        try (Cursor cursor = db.query(
+                TABLE_SESSIONS,
+                new String[]{COLUMN_SESSION_ID},
+                null, null, null, null, null
+        )) {
+            while (cursor.moveToNext()) {
+                enqueueSyncOperation(db, ENTITY_SESSION, cursor.getLong(0), OPERATION_UPSERT);
+            }
+        }
+    }
+
+    /**
+     * Returns pending sync operations in queue order (oldest first).
+     */
+    public ArrayList<PendingSyncOperation> getPendingSyncOperations() {
+        ArrayList<PendingSyncOperation> operations = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+
+        try (Cursor cursor = db.query(
+                TABLE_SYNC_QUEUE,
+                null,
+                null,
+                null,
+                null,
+                null,
+                COLUMN_SYNC_QUEUE_ID + " ASC"
+        )) {
+            while (cursor.moveToNext()) {
+                operations.add(new PendingSyncOperation(
+                        cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_SYNC_QUEUE_ID)),
+                        cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SYNC_ENTITY_TYPE)),
+                        cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_SYNC_ENTITY_ID)),
+                        cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SYNC_OPERATION))
+                ));
+            }
+        }
+
+        return operations;
+    }
+
+    /**
+     * Removes a queued operation after its Firestore operation succeeds.
+     * Do not call this when a network request fails.
+     */
+    public boolean markSyncOperationComplete(long queueId) {
+        if (queueId <= 0) {
+            return false;
+        }
+
+        int rowsDeleted = getWritableDatabase().delete(
+                TABLE_SYNC_QUEUE,
+                COLUMN_SYNC_QUEUE_ID + " = ?",
+                new String[]{String.valueOf(queueId)}
+        );
+        return rowsDeleted > 0;
+    }
+
+    /** Returns the number of records still awaiting cloud synchronisation. */
+    public int getPendingSyncCount() {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.rawQuery(
+                "SELECT COUNT(*) FROM " + TABLE_SYNC_QUEUE, null
+        )) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
+    }
+
+    /**
+     * Returns the number of pending operations for one entity type.
+     * Valid entity types are ENTITY_EVENT and ENTITY_SESSION.
+     */
+    public int getPendingSyncCount(String entityType) {
+        if (!ENTITY_EVENT.equals(entityType) && !ENTITY_SESSION.equals(entityType)) {
+            return 0;
+        }
+
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.rawQuery(
+                "SELECT COUNT(*) FROM " + TABLE_SYNC_QUEUE +
+                        " WHERE " + COLUMN_SYNC_ENTITY_TYPE + " = ?",
+                new String[]{entityType}
+        )) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
     }
 
     // ---------------------------------------------------------------

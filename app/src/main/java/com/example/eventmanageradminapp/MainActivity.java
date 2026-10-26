@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -35,6 +36,10 @@ public class MainActivity extends AppCompatActivity {
     private Button addEventButton;
     private Button manageSessionsButton;
     private Button searchEventsButton;
+    private Button syncToCloudButton;
+    private Button syncFromCloudButton;
+    private ProgressBar cloudSyncProgressBar;
+    private TextView cloudSyncStatusTextView;
     private View emptyStateLayout;
     private LinearLayout eventListLayout;
 
@@ -43,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
     // ---------------------------------------------------------------
 
     private DatabaseHelper databaseHelper;
+    private FirestoreSyncService firestoreSyncService;
     private ArrayList<Event> events = new ArrayList<>();
 
     // ---------------------------------------------------------------
@@ -71,8 +77,31 @@ public class MainActivity extends AppCompatActivity {
         configureAddEventButton();
         configureManageSessionsButton();
         configureSearchEventsButton();
+        configureCloudSyncButton();
+        configureCloudDownloadButton();
+
+        // Register hourly background sync and request a sync when the app starts.
+        SyncScheduler.schedule(getApplicationContext());
 
         loadEventsFromDatabase();
+    }
+
+    // ---------------------------------------------------------------
+    // REFRESH DASHBOARD WHEN RETURNING TO THE ACTIVITY
+    // ---------------------------------------------------------------
+
+    /**
+     * Reload events whenever the dashboard becomes active again.
+     * This refreshes event cards, including their linked session counts,
+     * after returning from Manage Sessions or another activity.
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (databaseHelper != null && eventListLayout != null) {
+            loadEventsFromDatabase();
+        }
     }
 
     // ---------------------------------------------------------------
@@ -129,6 +158,12 @@ public class MainActivity extends AppCompatActivity {
 
         eventListLayout =
                 findViewById(R.id.eventListLayout);
+
+        // Cloud synchronisation controls added to the dashboard.
+        syncToCloudButton = findViewById(R.id.syncToCloudButton);
+        syncFromCloudButton = findViewById(R.id.syncFromCloudButton);
+        cloudSyncProgressBar = findViewById(R.id.cloudSyncProgressBar);
+        cloudSyncStatusTextView = findViewById(R.id.cloudSyncStatusTextView);
     }
 
     // ---------------------------------------------------------------
@@ -399,6 +434,231 @@ public class MainActivity extends AppCompatActivity {
                     SearchEventsActivity.class
             );
             startActivity(intent);
+        });
+    }
+
+
+    // ---------------------------------------------------------------
+    // FIRESTORE CLOUD SYNCHRONISATION BUTTON
+    // ---------------------------------------------------------------
+
+    /**
+     * Connects the dashboard button to the existing Firestore
+     * synchronisation service and displays progress and results.
+     */
+    private void configureCloudSyncButton() {
+
+        syncToCloudButton.setOnClickListener(view -> {
+
+            // Prevent duplicate taps while synchronisation is running.
+            syncToCloudButton.setEnabled(false);
+            cloudSyncProgressBar.setVisibility(View.VISIBLE);
+            cloudSyncProgressBar.setIndeterminate(true);
+
+            cloudSyncStatusTextView.setText(
+                    R.string.cloud_sync_starting
+            );
+            cloudSyncStatusTextView.setTextColor(
+                    Color.rgb(71, 85, 105)
+            );
+
+            // Create the service only when cloud sync is first requested.
+            if (firestoreSyncService == null) {
+                firestoreSyncService =
+                        new FirestoreSyncService(MainActivity.this);
+            }
+
+            firestoreSyncService.syncAll(
+                    new FirestoreSyncService.SyncCallback() {
+
+                        @Override
+                        public void onSyncStarted(int totalOperations) {
+
+                            if (totalOperations == 0) {
+                                cloudSyncStatusTextView.setText(
+                                        R.string.cloud_sync_no_changes
+                                );
+                            } else {
+                                cloudSyncStatusTextView.setText(
+                                        getString(
+                                                R.string.cloud_sync_progress,
+                                                0,
+                                                totalOperations,
+                                                0,
+                                                0
+                                        )
+                                );
+                            }
+                        }
+
+                        @Override
+                        public void onProgress(
+                                int completed,
+                                int total,
+                                int succeeded,
+                                int failed
+                        ) {
+                            cloudSyncStatusTextView.setText(
+                                    getString(
+                                            R.string.cloud_sync_progress,
+                                            completed,
+                                            total,
+                                            succeeded,
+                                            failed
+                                    )
+                            );
+                        }
+
+                        @Override
+                        public void onSyncCompleted(
+                                FirestoreSyncService.SyncResult result
+                        ) {
+                            cloudSyncProgressBar.setVisibility(View.GONE);
+                            syncToCloudButton.setEnabled(true);
+
+                            cloudSyncStatusTextView.setText(
+                                    getString(
+                                            R.string.cloud_sync_completed,
+                                            result.getSucceeded(),
+                                            result.getFailed(),
+                                            result.getRemaining()
+                                    )
+                            );
+
+                            if (result.isSuccessful()) {
+                                cloudSyncStatusTextView.setTextColor(
+                                        Color.rgb(22, 128, 70)
+                                );
+                            } else {
+                                cloudSyncStatusTextView.setTextColor(
+                                        Color.rgb(185, 55, 55)
+                                );
+                            }
+
+                            // Show the same readable result displayed on the dashboard.
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    cloudSyncStatusTextView.getText(),
+                                    result.isSuccessful()
+                                            ? Toast.LENGTH_SHORT
+                                            : Toast.LENGTH_LONG
+                            ).show();
+                        }
+
+                        @Override
+                        public void onSyncError(String message) {
+
+                            cloudSyncProgressBar.setVisibility(View.GONE);
+                            syncToCloudButton.setEnabled(true);
+
+                            cloudSyncStatusTextView.setText(
+                                    getString(
+                                            R.string.cloud_sync_failed,
+                                            message
+                                    )
+                            );
+                            cloudSyncStatusTextView.setTextColor(
+                                    Color.rgb(185, 55, 55)
+                            );
+
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    message,
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+                    }
+            );
+        });
+    }
+
+    // ---------------------------------------------------------------
+    // FIRESTORE CLOUD DOWNLOAD BUTTON
+    // ---------------------------------------------------------------
+
+    /**
+     * Downloads events and sessions from Firestore into SQLite without
+     * uploading local pending changes.
+     */
+    private void configureCloudDownloadButton() {
+
+        syncFromCloudButton.setOnClickListener(view -> {
+
+            syncFromCloudButton.setEnabled(false);
+            syncToCloudButton.setEnabled(false);
+            cloudSyncProgressBar.setVisibility(View.VISIBLE);
+            cloudSyncProgressBar.setIndeterminate(true);
+
+            cloudSyncStatusTextView.setText("Downloading events and sessions from cloud...");
+            cloudSyncStatusTextView.setTextColor(Color.rgb(71, 85, 105));
+
+            if (firestoreSyncService == null) {
+                firestoreSyncService = new FirestoreSyncService(MainActivity.this);
+            }
+
+            firestoreSyncService.syncFromCloud(
+                    new FirestoreSyncService.SyncCallback() {
+
+                        @Override
+                        public void onSyncStarted(int totalOperations) {
+                            cloudSyncStatusTextView.setText(
+                                    "Downloading events and sessions from cloud...");
+                        }
+
+                        @Override
+                        public void onProgress(
+                                int completed,
+                                int total,
+                                int succeeded,
+                                int failed) {
+                            cloudSyncStatusTextView.setText(
+                                    "Cloud download progress: " + completed
+                                            + " records applied.");
+                        }
+
+                        @Override
+                        public void onSyncCompleted(
+                                FirestoreSyncService.SyncResult result) {
+                            cloudSyncProgressBar.setVisibility(View.GONE);
+                            cloudSyncProgressBar.setIndeterminate(false);
+                            syncFromCloudButton.setEnabled(true);
+                            syncToCloudButton.setEnabled(true);
+
+                            cloudSyncStatusTextView.setText(
+                                    "Cloud download finished. Records applied: "
+                                            + result.getSucceeded() + ".");
+                            cloudSyncStatusTextView.setTextColor(
+                                    Color.rgb(22, 128, 70));
+
+                            loadEventsFromDatabase();
+
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    cloudSyncStatusTextView.getText(),
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+
+                        @Override
+                        public void onSyncError(String message) {
+                            cloudSyncProgressBar.setVisibility(View.GONE);
+                            cloudSyncProgressBar.setIndeterminate(false);
+                            syncFromCloudButton.setEnabled(true);
+                            syncToCloudButton.setEnabled(true);
+
+                            cloudSyncStatusTextView.setText(
+                                    "Cloud download failed: " + message);
+                            cloudSyncStatusTextView.setTextColor(
+                                    Color.rgb(185, 55, 55));
+
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    message,
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+                    }
+            );
         });
     }
 
@@ -918,8 +1178,16 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
 
+        if (firestoreSyncService != null
+                && !firestoreSyncService.isSyncInProgress()) {
+            firestoreSyncService.shutdown();
+            firestoreSyncService = null;
+        }
+
         if (databaseHelper != null) {
             databaseHelper.close();
         }
     }
 }
+
+
