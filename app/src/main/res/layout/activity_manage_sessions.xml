@@ -8,100 +8,333 @@
     android:orientation="vertical"
     tools:context=".ManageSessionsActivity">
 
-    <!-- Fixed top section: remains visible while session cards scroll. -->
+    <!-- Fixed page header. The title row stays visible when the details collapse. -->
     <LinearLayout
         android:id="@+id/manageSessionsFixedHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="20dp"
-        android:paddingTop="20dp"
+        android:paddingTop="12dp"
         android:paddingEnd="20dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="4dp">
 
-        <!-- Screen heading -->
-        <TextView
-            android:id="@+id/manageSessionsTitleTextView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/manage_sessions_title"
-            android:textColor="#1746A2"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/manageSessionsSubtitleTextView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/manage_sessions_description"
-            android:textColor="#667085"
-            android:textSize="14sp" />
-
-        <!-- Session summary card -->
         <LinearLayout
+            android:id="@+id/manageSessionsTitleRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:background="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="20dp">
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:minHeight="48dp">
 
             <TextView
-                android:layout_width="match_parent"
+                android:id="@+id/manageSessionsTitleTextView"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/total_sessions_label"
-                android:textColor="#667085"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/sessionCountTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="@string/session_count_initial"
-                android:textColor="#2457C5"
-                android:textSize="32sp"
+                android:layout_weight="1"
+                android:text="@string/manage_sessions_title"
+                android:textColor="#1746A2"
+                android:textSize="26sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/sessionSummaryTextView"
+                android:id="@+id/manageSessionsHeaderArrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="12dp"
+                android:text="⌃"
+                android:textColor="#1746A2"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Collapsible header details; visible by default. -->
+        <LinearLayout
+            android:id="@+id/manageSessionsHeaderDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/manageSessionsSubtitleTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/session_count_zero"
+                android:lineSpacingExtra="3dp"
+                android:text="@string/manage_sessions_description"
                 android:textColor="#667085"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
+
+            <!-- Professional total sessions summary card with live metadata. -->
+            <LinearLayout
+                android:id="@+id/sessionSummaryCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_session_summary_card"
+                android:elevation="3dp"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/total_sessions_label"
+                            android:textColor="#64748B"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/sessionCountTextView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="@string/session_count_initial"
+                            android:textColor="#1746A2"
+                            android:textSize="32sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/sessionSummaryTextView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/session_count_zero"
+                            android:textColor="#64748B"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_session_summary_icon"
+                        android:gravity="center"
+                        android:text="▤"
+                        android:textColor="#2563EB"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:contentDescription="Session summary icon" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="#E2E8F0" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="With speaker"
+                            android:textColor="#64748B"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/sessionsWithSpeakerTextView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="0"
+                            android:textColor="#2563EB"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="#E2E8F0" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="With room"
+                            android:textColor="#64748B"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/sessionsWithRoomTextView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="0"
+                            android:textColor="#0F766E"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="#E2E8F0" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Events linked"
+                            android:textColor="#64748B"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/sessionsLinkedEventsTextView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="0"
+                            android:textColor="#7C3AED"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/addSessionButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="50dp"
+                android:backgroundTint="#2563EB"
+                android:text="@string/add_session_button"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/backToDashboardButton"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="6dp"
+                android:backgroundTint="#E2E8F0"
+                android:minHeight="44dp"
+                android:text="@string/back_to_dashboard_button"
+                android:textAllCaps="false"
+                android:textColor="#1E293B"
+                android:textSize="14sp" />
         </LinearLayout>
-
-        <!-- Add session action -->
-        <Button
-            android:id="@+id/addSessionButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:minHeight="52dp"
-            android:text="@string/add_session_button"
-            android:textAllCaps="false"
-            android:textSize="16sp" />
-
-        <!-- Back to Dashboard Button -->
-        <Button
-            android:id="@+id/backToDashboardButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
-            android:backgroundTint="#E2E8F0"
-            android:minHeight="44dp"
-            android:text="@string/back_to_dashboard_button"
-            android:textAllCaps="false"
-            android:textColor="#1E293B"
-            android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Only this lower section scrolls. -->
+    <!-- Fixed session heading and bulk expand/collapse control. -->
+    <LinearLayout
+        android:id="@+id/savedSessionsHeadingContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/savedSessionsHeadingTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/saved_sessions_heading"
+            android:textColor="#172B4D"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/expandCollapseAllSessionsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:backgroundTint="#E8F0FF"
+            android:minWidth="0dp"
+            android:minHeight="40dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Expand All"
+            android:textAllCaps="false"
+            android:textColor="#1746A2"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Search remains fixed with the session sub-heading. -->
+    <!-- Search sessions by name or description. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/searchSessionsEditText"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_session_search_field"
+            android:hint="@string/search_sessions_hint"
+            android:inputType="text"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/clearSessionSearchButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:backgroundTint="#E2E8F0"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/clear_search_button"
+            android:textAllCaps="false"
+            android:textColor="#172B4D"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Only the empty state and session cards scroll. -->
     <ScrollView
         android:id="@+id/sessionsScrollView"
         android:layout_width="match_parent"
@@ -116,58 +349,10 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingStart="20dp"
-            android:paddingTop="12dp"
+            android:paddingTop="8dp"
             android:paddingEnd="20dp"
             android:paddingBottom="20dp">
 
-            <!-- Dynamic heading: Saved Sessions or Sessions for: Event Name -->
-            <TextView
-                android:id="@+id/savedSessionsHeadingTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="@string/saved_sessions_heading"
-                android:textColor="#172B4D"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <!-- Search sessions by name or description. -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/searchSessionsEditText"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="@android:drawable/edit_text"
-                    android:hint="@string/search_sessions_hint"
-                    android:inputType="text"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:singleLine="true"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/clearSessionSearchButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="@string/clear_search_button"
-                    android:textAllCaps="false"
-                    android:backgroundTint="#E2E8F0"
-                    android:textColor="#172B4D"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <!-- Empty state shown when there are no sessions or matches. -->
             <LinearLayout
                 android:id="@+id/emptySessionsLayout"
                 android:layout_width="match_parent"
@@ -207,7 +392,7 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- Session cards are populated by ManageSessionsActivity -->
+            <!-- Session cards are populated by ManageSessionsActivity. -->
             <LinearLayout
                 android:id="@+id/sessionListLayout"
                 android:layout_width="match_parent"

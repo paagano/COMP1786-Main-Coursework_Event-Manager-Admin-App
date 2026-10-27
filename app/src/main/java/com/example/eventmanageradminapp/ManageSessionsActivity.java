@@ -49,9 +49,18 @@ public class ManageSessionsActivity extends AppCompatActivity {
 
     private TextView sessionCountTextView;
     private TextView sessionSummaryTextView;
+    private TextView sessionsWithSpeakerTextView;
+    private TextView sessionsWithRoomTextView;
+    private TextView sessionsLinkedEventsTextView;
 
     private LinearLayout emptySessionsLayout;
     private LinearLayout sessionListLayout;
+    private Button expandCollapseAllSessionsButton;
+
+    // References to each session card's collapsible content and arrow.
+    // These are rebuilt whenever the visible session list is refreshed.
+    private final List<View> sessionCardContents = new java.util.ArrayList<>();
+    private final List<TextView> sessionCardArrows = new java.util.ArrayList<>();
 
     private Button addSessionButton;
     private Button backToDashboardButton;
@@ -122,9 +131,14 @@ public class ManageSessionsActivity extends AppCompatActivity {
         // Connect Java variables to the XML views.
         sessionCountTextView = findViewById(R.id.sessionCountTextView);
         sessionSummaryTextView = findViewById(R.id.sessionSummaryTextView);
+        sessionsWithSpeakerTextView = findViewById(R.id.sessionsWithSpeakerTextView);
+        sessionsWithRoomTextView = findViewById(R.id.sessionsWithRoomTextView);
+        sessionsLinkedEventsTextView = findViewById(R.id.sessionsLinkedEventsTextView);
 
         emptySessionsLayout = findViewById(R.id.emptySessionsLayout);
         sessionListLayout = findViewById(R.id.sessionListLayout);
+        expandCollapseAllSessionsButton =
+                findViewById(R.id.expandCollapseAllSessionsButton);
 
         addSessionButton = findViewById(R.id.addSessionButton);
         backToDashboardButton = findViewById(R.id.backToDashboardButton);
@@ -132,6 +146,17 @@ public class ManageSessionsActivity extends AppCompatActivity {
         clearSessionSearchButton = findViewById(R.id.clearSessionSearchButton);
         emptySessionsMessageTextView =
                 findViewById(R.id.emptySessionsMessageTextView);
+
+
+        // Configure the collapsible page header. It starts expanded, while the
+        // event/session sub-heading remains fixed outside the scrolling list.
+        configureCollapsibleHeader();
+
+        // Expand or collapse every currently displayed session card.
+        expandCollapseAllSessionsButton.setOnClickListener(view -> {
+            boolean expandAll = !areAllSessionCardsExpanded();
+            setAllSessionCardsExpanded(expandAll);
+        });
 
         // Filter saved sessions as the user types.
         searchSessionsEditText.addTextChangedListener(new TextWatcher() {
@@ -190,6 +215,33 @@ public class ManageSessionsActivity extends AppCompatActivity {
     }
 
     /**
+     * Configures the Manage Sessions page header to behave like the dashboard
+     * header: the title remains visible and the remaining header content can
+     * be collapsed or expanded. The header is expanded by default.
+     */
+    private void configureCollapsibleHeader() {
+        LinearLayout headerTitleRow = findViewById(R.id.manageSessionsTitleRow);
+        LinearLayout headerDetails = findViewById(R.id.manageSessionsHeaderDetails);
+        TextView title = findViewById(R.id.manageSessionsTitleTextView);
+        TextView arrow = findViewById(R.id.manageSessionsHeaderArrow);
+
+        if (headerTitleRow == null || headerDetails == null
+                || title == null || arrow == null) {
+            return;
+        }
+
+        headerDetails.setVisibility(View.VISIBLE);
+        arrow.setText("⌃");
+        title.setText(R.string.manage_sessions_title);
+
+        headerTitleRow.setOnClickListener(view -> {
+            boolean collapse = headerDetails.getVisibility() == View.VISIBLE;
+            headerDetails.setVisibility(collapse ? View.GONE : View.VISIBLE);
+            arrow.setText(collapse ? "⌄" : "⌃");
+        });
+    }
+
+    /**
      * Refresh the displayed sessions whenever this activity resumes.
      */
     @Override
@@ -237,10 +289,29 @@ public class ManageSessionsActivity extends AppCompatActivity {
             );
         }
 
-        // Update the total session count for the current view.
+        // Update the total session count and supporting metadata for the current view.
+        // These metrics follow the same search/event filters as the visible session cards.
         int sessionCount = sessions.size();
+        int sessionsWithSpeaker = 0;
+        int sessionsWithRoom = 0;
+        java.util.Set<Long> linkedEventIds = new java.util.HashSet<>();
+
+        for (Session session : sessions) {
+            if (hasValue(session.getSpeaker())) {
+                sessionsWithSpeaker++;
+            }
+            if (hasValue(session.getRoom())) {
+                sessionsWithRoom++;
+            }
+            if (session.getEventId() > 0) {
+                linkedEventIds.add(session.getEventId());
+            }
+        }
 
         sessionCountTextView.setText(String.valueOf(sessionCount));
+        sessionsWithSpeakerTextView.setText(String.valueOf(sessionsWithSpeaker));
+        sessionsWithRoomTextView.setText(String.valueOf(sessionsWithRoom));
+        sessionsLinkedEventsTextView.setText(String.valueOf(linkedEventIds.size()));
 
         if (sessionCount == 0) {
             sessionSummaryTextView.setText(
@@ -259,13 +330,17 @@ public class ManageSessionsActivity extends AppCompatActivity {
             );
         }
 
-        // Remove previously displayed cards before refreshing.
+        // Remove previously displayed cards and their toggle references before refreshing.
         sessionListLayout.removeAllViews();
+        sessionCardContents.clear();
+        sessionCardArrows.clear();
 
         // Show either the empty state or the saved session cards.
         if (sessions.isEmpty()) {
             emptySessionsLayout.setVisibility(View.VISIBLE);
             sessionListLayout.setVisibility(View.GONE);
+            expandCollapseAllSessionsButton.setEnabled(false);
+            expandCollapseAllSessionsButton.setText("Expand All");
 
             if (currentSearchQuery.trim().isEmpty()) {
                 emptySessionsMessageTextView.setText(
@@ -279,10 +354,14 @@ public class ManageSessionsActivity extends AppCompatActivity {
         } else {
             emptySessionsLayout.setVisibility(View.GONE);
             sessionListLayout.setVisibility(View.VISIBLE);
+            expandCollapseAllSessionsButton.setEnabled(true);
 
             for (Session session : sessions) {
+                // Every session card starts collapsed when the list is loaded.
                 sessionListLayout.addView(createSessionCard(session));
             }
+
+            updateExpandCollapseAllButton();
         }
     }
 
@@ -294,208 +373,255 @@ public class ManageSessionsActivity extends AppCompatActivity {
      */
     private LinearLayout createSessionCard(Session session) {
 
+        // Main white card with rounded corners and a subtle elevation.
         LinearLayout card = new LinearLayout(this);
-
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
 
         GradientDrawable cardBackground = new GradientDrawable();
         cardBackground.setColor(Color.WHITE);
-        cardBackground.setCornerRadius(dp(12));
-
+        cardBackground.setCornerRadius(dp(14));
+        cardBackground.setStroke(dp(1), Color.rgb(232, 237, 244));
         card.setBackground(cardBackground);
-        card.setElevation(dp(3));
+        card.setElevation(dp(2));
 
-        LinearLayout.LayoutParams cardParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-
-        cardParams.bottomMargin = dp(16);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.bottomMargin = dp(14);
         card.setLayoutParams(cardParams);
 
-        // Session name.
+        // The session title remains visible when the whole card is collapsed.
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        titleRow.setClickable(true);
+        titleRow.setFocusable(true);
+
         TextView nameView = new TextView(this);
         nameView.setText(session.getName());
         nameView.setTextColor(COLOR_HEADING);
-        nameView.setTextSize(18);
+        nameView.setTextSize(16);
         nameView.setTypeface(null, Typeface.BOLD);
+        nameView.setMaxLines(3);
 
-        card.addView(nameView);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        );
+        nameView.setLayoutParams(nameParams);
 
-        // On the all-sessions screen, identify the event that owns this session.
-        // When viewing sessions for one selected event, the page heading already
-        // identifies the event, so do not repeat the event name on each card.
+        TextView detailsArrow = new TextView(this);
+        detailsArrow.setText("⌃");
+        detailsArrow.setTextColor(COLOR_PRIMARY);
+        detailsArrow.setTextSize(22);
+        detailsArrow.setTypeface(null, Typeface.BOLD);
+        detailsArrow.setGravity(android.view.Gravity.CENTER);
+        detailsArrow.setPadding(dp(10), 0, dp(2), 0);
+
+        titleRow.addView(nameView);
+        titleRow.addView(detailsArrow);
+        card.addView(titleRow);
+
+        // Everything beneath the title belongs to the same collapsible section.
+        // This includes details, divider, Manage Session toggle and action buttons.
+        LinearLayout expandedContent = new LinearLayout(this);
+        expandedContent.setOrientation(LinearLayout.VERTICAL);
+        expandedContent.setVisibility(View.GONE);
+        sessionCardContents.add(expandedContent);
+        sessionCardArrows.add(detailsArrow);
+        detailsArrow.setText("⌄");
+
+        LinearLayout detailsLayout = new LinearLayout(this);
+        detailsLayout.setOrientation(LinearLayout.VERTICAL);
+
         if (selectedEventId <= 0) {
-            Event parentEvent =
-                    databaseHelper.getEventById(session.getEventId());
-
+            Event parentEvent = databaseHelper.getEventById(session.getEventId());
             if (parentEvent != null && hasValue(parentEvent.getName())) {
-                addSessionDetail(
-                        card,
-                        getString(
-                                R.string.session_card_event,
-                                parentEvent.getName()
-                        )
-                );
+                addSessionDetail(detailsLayout, "▦",
+                        getString(R.string.session_card_event, parentEvent.getName()));
             }
         }
 
-        // Automatically generated session ID.
-        addSessionDetail(
-                card,
-                getString(
-                        R.string.session_card_id,
-                        session.getId()
-                )
-        );
+        addSessionDetail(detailsLayout, "＃",
+                getString(R.string.session_card_id, session.getId()));
+        addSessionDetail(detailsLayout, "◷",
+                getString(R.string.session_card_time, session.getTime()));
+        addSessionDetail(detailsLayout, "◇",
+                getString(R.string.session_card_type, session.getType()));
 
-        // Required session time.
-        addSessionDetail(
-                card,
-                getString(
-                        R.string.session_card_time,
-                        session.getTime()
-                )
-        );
-
-        // Session type.
-        addSessionDetail(
-                card,
-                getString(
-                        R.string.session_card_type,
-                        session.getType()
-                )
-        );
-
-        // Optional speaker.
         if (hasValue(session.getSpeaker())) {
-            addSessionDetail(
-                    card,
-                    getString(
-                            R.string.session_card_speaker,
-                            session.getSpeaker()
-                    )
-            );
+            addSessionDetail(detailsLayout, "♬",
+                    getString(R.string.session_card_speaker, session.getSpeaker()));
         }
-
-        // Optional room.
         if (hasValue(session.getRoom())) {
-            addSessionDetail(
-                    card,
-                    getString(
-                            R.string.session_card_room,
-                            session.getRoom()
-                    )
-            );
+            addSessionDetail(detailsLayout, "⌖",
+                    getString(R.string.session_card_room, session.getRoom()));
         }
-
-        // Optional description.
         if (hasValue(session.getDescription())) {
-            addSessionDetail(
-                    card,
-                    getString(
-                            R.string.session_card_description,
-                            session.getDescription()
-                    )
-            );
+            addSessionDetail(detailsLayout, "▤",
+                    getString(R.string.session_card_description, session.getDescription()));
         }
 
-        // Row containing the View Details, Edit and Delete buttons.
-        // Keeping all three actions in one horizontal row matches the event cards.
+        LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        detailsParams.topMargin = dp(8);
+        expandedContent.addView(detailsLayout, detailsParams);
+
+        // Divider separates the information from its management actions.
+        View divider = new View(this);
+        divider.setBackgroundColor(COLOR_DIVIDER);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dividerParams.topMargin = dp(14);
+        dividerParams.bottomMargin = dp(8);
+        expandedContent.addView(divider, dividerParams);
+
+        // Manage Session is inside expandedContent, so it collapses with the card.
+        LinearLayout manageToggle = new LinearLayout(this);
+        manageToggle.setOrientation(LinearLayout.HORIZONTAL);
+        manageToggle.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        manageToggle.setPadding(dp(2), dp(4), dp(2), dp(4));
+        manageToggle.setClickable(true);
+        manageToggle.setFocusable(true);
+
+        TextView manageLabel = new TextView(this);
+        manageLabel.setText("Manage Session");
+        manageLabel.setTextColor(COLOR_PRIMARY);
+        manageLabel.setTextSize(14);
+        manageLabel.setTypeface(null, Typeface.BOLD);
+
+        TextView manageArrow = new TextView(this);
+        manageArrow.setText("⌄");
+        manageArrow.setTextColor(COLOR_PRIMARY);
+        manageArrow.setTextSize(20);
+        manageArrow.setTypeface(null, Typeface.BOLD);
+
+        LinearLayout.LayoutParams manageLabelParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        manageToggle.addView(manageLabel, manageLabelParams);
+        manageToggle.addView(manageArrow);
+        expandedContent.addView(manageToggle);
+
         LinearLayout actionsLayout = new LinearLayout(this);
         actionsLayout.setOrientation(LinearLayout.HORIZONTAL);
         actionsLayout.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-        LinearLayout.LayoutParams actionsParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-
-        actionsParams.topMargin = dp(16);
+        actionsLayout.setVisibility(View.GONE);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(8);
         actionsLayout.setLayoutParams(actionsParams);
 
-        // View Details button opens a complete read-only view of this session.
         Button viewDetailsButton = new Button(this);
         viewDetailsButton.setText(R.string.view_details_button);
         viewDetailsButton.setAllCaps(false);
-        viewDetailsButton.setTextSize(12);
+        viewDetailsButton.setTextSize(11);
         viewDetailsButton.setMinHeight(dp(44));
         viewDetailsButton.setMinimumHeight(dp(44));
-
-        LinearLayout.LayoutParams viewDetailsParams =
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(48),
-                        1
-                );
-
-        viewDetailsParams.rightMargin = dp(8);
+        viewDetailsButton.setPadding(dp(3), 0, dp(3), 0);
+        LinearLayout.LayoutParams viewDetailsParams = new LinearLayout.LayoutParams(
+                0, dp(46), 1f);
+        viewDetailsParams.rightMargin = dp(5);
         viewDetailsButton.setLayoutParams(viewDetailsParams);
+        viewDetailsButton.setOnClickListener(view -> showSessionDetails(session));
 
-        viewDetailsButton.setOnClickListener(
-                view -> showSessionDetails(session)
-        );
-
-        // Edit Session button.
         Button editButton = new Button(this);
         editButton.setText(R.string.edit_session_button);
         editButton.setAllCaps(false);
-        editButton.setTextSize(13);
+        editButton.setTextSize(12);
         editButton.setMinHeight(dp(44));
         editButton.setMinimumHeight(dp(44));
-
-        LinearLayout.LayoutParams editParams =
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(48),
-                        1
-                );
-
-        editParams.rightMargin = dp(8);
+        editButton.setPadding(dp(3), 0, dp(3), 0);
+        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(
+                0, dp(46), 1f);
+        editParams.rightMargin = dp(5);
         editButton.setLayoutParams(editParams);
-
         editButton.setOnClickListener(view -> editSession(session));
 
-        // Delete Session button.
         Button deleteButton = new Button(this);
         deleteButton.setText(R.string.delete_session_button);
         deleteButton.setAllCaps(false);
-        deleteButton.setTextSize(13);
+        deleteButton.setTextSize(12);
         deleteButton.setMinHeight(dp(44));
         deleteButton.setMinimumHeight(dp(44));
-
+        deleteButton.setPadding(dp(3), 0, dp(3), 0);
         deleteButton.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(
-                        Color.rgb(190, 45, 45)
-                )
-        );
-
+                android.content.res.ColorStateList.valueOf(Color.rgb(190, 45, 45)));
         deleteButton.setTextColor(Color.WHITE);
-
-        LinearLayout.LayoutParams deleteParams =
-                new LinearLayout.LayoutParams(
-                        0,
-                        dp(48),
-                        1
-                );
-
+        LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(
+                0, dp(46), 1f);
         deleteButton.setLayoutParams(deleteParams);
+        deleteButton.setOnClickListener(view -> confirmDeleteSession(session));
 
-        deleteButton.setOnClickListener(
-                view -> confirmDeleteSession(session)
-        );
-
-        // Add all three actions to the same horizontal row.
         actionsLayout.addView(viewDetailsButton);
         actionsLayout.addView(editButton);
         actionsLayout.addView(deleteButton);
+        expandedContent.addView(actionsLayout);
 
-        card.addView(actionsLayout);
+        manageToggle.setOnClickListener(view -> {
+            boolean expandActions = actionsLayout.getVisibility() != View.VISIBLE;
+            actionsLayout.setVisibility(expandActions ? View.VISIBLE : View.GONE);
+            manageArrow.setText(expandActions ? "⌃" : "⌄");
+        });
+
+        card.addView(expandedContent);
+
+        titleRow.setOnClickListener(view -> {
+            boolean collapse = expandedContent.getVisibility() == View.VISIBLE;
+            expandedContent.setVisibility(collapse ? View.GONE : View.VISIBLE);
+            detailsArrow.setText(collapse ? "⌄" : "⌃");
+            updateExpandCollapseAllButton();
+        });
 
         return card;
+    }
+
+    /**
+     * Returns true only when at least one session card is displayed and every
+     * displayed session card is expanded.
+     */
+    private boolean areAllSessionCardsExpanded() {
+        if (sessionCardContents.isEmpty()) {
+            return false;
+        }
+
+        for (View content : sessionCardContents) {
+            if (content.getVisibility() != View.VISIBLE) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Expands or collapses all currently displayed session cards together.
+     * The nested Manage Session actions remain independently collapsed.
+     */
+    private void setAllSessionCardsExpanded(boolean expanded) {
+        for (int index = 0; index < sessionCardContents.size(); index++) {
+            sessionCardContents.get(index).setVisibility(
+                    expanded ? View.VISIBLE : View.GONE);
+            sessionCardArrows.get(index).setText(expanded ? "⌃" : "⌄");
+        }
+
+        updateExpandCollapseAllButton();
+    }
+
+    /**
+     * The button always describes the next bulk action. If every visible card
+     * is expanded it offers Collapse All; otherwise it offers Expand All.
+     */
+    private void updateExpandCollapseAllButton() {
+        if (expandCollapseAllSessionsButton == null) {
+            return;
+        }
+
+        expandCollapseAllSessionsButton.setText(
+                areAllSessionCardsExpanded() ? "Collapse All" : "Expand All");
     }
 
     /**
@@ -840,25 +966,55 @@ public class ManageSessionsActivity extends AppCompatActivity {
      * @param card The card receiving the detail.
      * @param detail The formatted detail text.
      */
-    private void addSessionDetail(LinearLayout card, String detail) {
+    private void addSessionDetail(
+            LinearLayout container,
+            String iconSymbol,
+            String detail) {
+
+        // A compact pale-blue icon tile mirrors the dashboard event cards.
+        LinearLayout detailRow = new LinearLayout(this);
+        detailRow.setOrientation(LinearLayout.HORIZONTAL);
+        detailRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rowParams.topMargin = dp(7);
+        detailRow.setLayoutParams(rowParams);
+
+        TextView iconView = new TextView(this);
+        iconView.setText(iconSymbol);
+        iconView.setTextColor(COLOR_PRIMARY);
+        iconView.setTextSize(15);
+        iconView.setGravity(android.view.Gravity.CENTER);
+
+        GradientDrawable iconBackground = new GradientDrawable();
+        iconBackground.setColor(Color.rgb(239, 246, 255));
+        iconBackground.setCornerRadius(dp(8));
+        iconView.setBackground(iconBackground);
+
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                dp(30), dp(30)
+        );
+        iconParams.rightMargin = dp(9);
+        iconView.setLayoutParams(iconParams);
 
         TextView detailView = new TextView(this);
-
+        // Keep the existing field labels and formatted text unchanged.
         detailView.setText(detail);
-        detailView.setTextColor(Color.rgb(102, 112, 133));
-        detailView.setTextSize(14);
+        detailView.setTextColor(Color.rgb(71, 84, 103));
+        detailView.setTextSize(13);
         detailView.setLineSpacing(dp(2), 1.0f);
 
-        LinearLayout.LayoutParams detailParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        );
+        detailView.setLayoutParams(textParams);
 
-        detailParams.topMargin = dp(8);
-        detailView.setLayoutParams(detailParams);
-
-        card.addView(detailView);
+        detailRow.addView(iconView);
+        detailRow.addView(detailView);
+        container.addView(detailRow);
     }
 
     /**
