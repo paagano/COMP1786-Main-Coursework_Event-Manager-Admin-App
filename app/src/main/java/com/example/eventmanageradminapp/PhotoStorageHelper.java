@@ -53,7 +53,7 @@ public final class PhotoStorageHelper {
             output.flush();
         } catch (Exception exception) {
             // Do not leave an incomplete file behind when copying fails.
-            //noinspection ResultOfMethodCallIgnored
+            //noinspection ResultOfMethodCallIgnored.
             destination.delete();
             throw exception;
         }
