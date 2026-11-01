@@ -1,7 +1,18 @@
 package com.example.eventmanageradminapp;
 
 import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -9,6 +20,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.text.Editable;
@@ -24,6 +36,11 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import java.util.List;
+
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 /**
  * ManageSessionsActivity
@@ -69,6 +86,15 @@ public class ManageSessionsActivity extends AppCompatActivity {
     private TextView emptySessionsMessageTextView;
     private String currentSearchQuery = "";
 
+
+    // The exact sessions currently shown after search/event filtering.
+    // Export uses this list so the exported schedule matches the visible results.
+    private final List<Session> currentlyDisplayedSessions = new ArrayList<>();
+
+    // Android system document pickers save exported files without broad storage permissions.
+    private ActivityResultLauncher<String> pdfExportLauncher;
+    private ActivityResultLauncher<String> csvExportLauncher;
+
     // Receives the result when the Add/Edit Session form closes.
     private ActivityResultLauncher<Intent> sessionFormLauncher;
 
@@ -87,6 +113,26 @@ public class ManageSessionsActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_manage_sessions);
+
+
+        // Let the user choose where to save each exported schedule.
+        pdfExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("application/pdf"),
+                uri -> {
+                    if (uri != null) {
+                        writePdfExport(uri);
+                    }
+                }
+        );
+
+        csvExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("text/csv"),
+                uri -> {
+                    if (uri != null) {
+                        writeCsvExport(uri);
+                    }
+                }
+        );
 
         // Register the form launcher before the activity reaches STARTED.
         sessionFormLauncher = registerForActivityResult(
@@ -142,6 +188,9 @@ public class ManageSessionsActivity extends AppCompatActivity {
 
         addSessionButton = findViewById(R.id.addSessionButton);
         backToDashboardButton = findViewById(R.id.backToDashboardButton);
+
+        Button exportScheduleButton = findViewById(R.id.exportScheduleButton);
+        exportScheduleButton.setOnClickListener(view -> showExportOptions());
         searchSessionsEditText = findViewById(R.id.searchSessionsEditText);
         clearSessionSearchButton = findViewById(R.id.clearSessionSearchButton);
         emptySessionsMessageTextView =
@@ -329,6 +378,10 @@ public class ManageSessionsActivity extends AppCompatActivity {
                     )
             );
         }
+
+        // Keep a snapshot of exactly the sessions currently represented on screen.
+        currentlyDisplayedSessions.clear();
+        currentlyDisplayedSessions.addAll(sessions);
 
         // Remove previously displayed cards and their toggle references before refreshing.
         sessionListLayout.removeAllViews();
@@ -561,6 +614,23 @@ public class ManageSessionsActivity extends AppCompatActivity {
         actionsLayout.addView(deleteButton);
         expandedContent.addView(actionsLayout);
 
+        // Generate QR
+        Button generateQrButton = new Button(this);
+        generateQrButton.setText("Generate QR Code");
+        generateQrButton.setAllCaps(false);
+        generateQrButton.setTextSize(13);
+        generateQrButton.setMinHeight(dp(44));
+        generateQrButton.setMinimumHeight(dp(44));
+        generateQrButton.setTextColor(COLOR_PRIMARY);
+        generateQrButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(235, 242, 255)));
+        LinearLayout.LayoutParams generateQrParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        generateQrParams.topMargin = dp(8);
+        generateQrButton.setLayoutParams(generateQrParams);
+        generateQrButton.setOnClickListener(view -> showSessionQrCode(session));
+        expandedContent.addView(generateQrButton);
+
         manageToggle.setOnClickListener(view -> {
             boolean expandActions = actionsLayout.getVisibility() != View.VISIBLE;
             actionsLayout.setVisibility(expandActions ? View.VISIBLE : View.GONE);
@@ -622,6 +692,125 @@ public class ManageSessionsActivity extends AppCompatActivity {
 
         expandCollapseAllSessionsButton.setText(
                 areAllSessionCardsExpanded() ? "Collapse All" : "Expand All");
+    }
+
+    /**
+     * Generates and displays a QR code for a saved session.
+     *
+     * The QR code contains a stable session reference and useful session
+     * details. Generation happens locally on the device and does not require
+     * network access or changes to the SQLite schema.
+     *
+     * @param session The session for which to generate a QR code.
+     */
+    private void showSessionQrCode(Session session) {
+        if (session.getId() <= 0) {
+            Toast.makeText(
+                    this,
+                    "Save this session before generating its QR code.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        StringBuilder qrPayload = new StringBuilder();
+        qrPayload.append("EVENT MANAGER SESSION\n");
+        qrPayload.append("Session ID: ").append(session.getId()).append("\n");
+        qrPayload.append("Session: ").append(session.getName()).append("\n");
+        qrPayload.append("Time: ").append(session.getTime()).append("\n");
+        qrPayload.append("Type: ").append(session.getType()).append("\n");
+
+        if (hasValue(session.getSpeaker())) {
+            qrPayload.append("Speaker: ").append(session.getSpeaker()).append("\n");
+        }
+        if (hasValue(session.getRoom())) {
+            qrPayload.append("Room: ").append(session.getRoom()).append("\n");
+        }
+        if (session.getEventId() > 0) {
+            qrPayload.append("Event ID: ").append(session.getEventId()).append("\n");
+        }
+        if (hasValue(session.getDescription())) {
+            qrPayload.append("Description: ").append(session.getDescription());
+        }
+
+        try {
+            BitMatrix matrix = new QRCodeWriter().encode(
+                    qrPayload.toString(),
+                    BarcodeFormat.QR_CODE,
+                    720,
+                    720
+            );
+
+            Bitmap qrBitmap = Bitmap.createBitmap(
+                    matrix.getWidth(),
+                    matrix.getHeight(),
+                    Bitmap.Config.ARGB_8888
+            );
+
+            for (int x = 0; x < matrix.getWidth(); x++) {
+                for (int y = 0; y < matrix.getHeight(); y++) {
+                    qrBitmap.setPixel(
+                            x,
+                            y,
+                            matrix.get(x, y) ? Color.BLACK : Color.WHITE
+                    );
+                }
+            }
+
+            LinearLayout qrContent = new LinearLayout(this);
+            qrContent.setOrientation(LinearLayout.VERTICAL);
+            qrContent.setGravity(android.view.Gravity.CENTER);
+            qrContent.setPadding(dp(20), dp(8), dp(20), dp(12));
+
+            TextView sessionName = new TextView(this);
+            sessionName.setText(session.getName());
+            sessionName.setTextColor(COLOR_HEADING);
+            sessionName.setTextSize(16);
+            sessionName.setTypeface(null, Typeface.BOLD);
+            sessionName.setGravity(android.view.Gravity.CENTER);
+            sessionName.setPadding(0, dp(4), 0, dp(8));
+            qrContent.addView(sessionName);
+
+            TextView sessionReference = new TextView(this);
+            sessionReference.setText("Session ID: " + session.getId());
+            sessionReference.setTextColor(COLOR_BODY);
+            sessionReference.setTextSize(13);
+            sessionReference.setGravity(android.view.Gravity.CENTER);
+            sessionReference.setPadding(0, 0, 0, dp(10));
+            qrContent.addView(sessionReference);
+
+            ImageView qrImageView = new ImageView(this);
+            qrImageView.setImageBitmap(qrBitmap);
+            qrImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            qrImageView.setAdjustViewBounds(true);
+            qrImageView.setContentDescription("QR code for " + session.getName());
+
+            LinearLayout.LayoutParams imageParams = new LinearLayout.LayoutParams(
+                    dp(260), dp(260));
+            qrImageView.setLayoutParams(imageParams);
+            qrContent.addView(qrImageView);
+
+            TextView scanHint = new TextView(this);
+            scanHint.setText("Scan this code to read the session details.");
+            scanHint.setTextColor(COLOR_BODY);
+            scanHint.setTextSize(12);
+            scanHint.setGravity(android.view.Gravity.CENTER);
+            scanHint.setPadding(0, dp(10), 0, 0);
+            qrContent.addView(scanHint);
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Session QR Code")
+                    .setView(qrContent)
+                    .setPositiveButton(R.string.search_events_details_close, null)
+                    .show();
+
+        } catch (WriterException exception) {
+            Toast.makeText(
+                    this,
+                    "Unable to generate the session QR code.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     /**
@@ -1033,6 +1222,494 @@ public class ManageSessionsActivity extends AppCompatActivity {
      * @param value The size in dp.
      * @return The corresponding pixel value.
      */
+
+    /**
+     * Shows the available export formats without changing the current session list.
+     */
+    private void showExportOptions() {
+        if (currentlyDisplayedSessions.isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "There are no sessions to export.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        // Build a custom export dialog with clearer hierarchy and selectable format cards.
+        LinearLayout modalContent = new LinearLayout(this);
+        modalContent.setOrientation(LinearLayout.VERTICAL);
+        modalContent.setPadding(dp(22), dp(20), dp(22), dp(16));
+
+        GradientDrawable modalBackground = new GradientDrawable();
+        modalBackground.setColor(Color.WHITE);
+        modalBackground.setCornerRadius(dp(18));
+        modalContent.setBackground(modalBackground);
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView titleIcon = new TextView(this);
+        titleIcon.setText("⇩");
+        titleIcon.setTextColor(COLOR_PRIMARY);
+        titleIcon.setTextSize(25);
+        titleIcon.setTypeface(null, Typeface.BOLD);
+        titleIcon.setGravity(android.view.Gravity.CENTER);
+
+        GradientDrawable titleIconBackground = new GradientDrawable();
+        titleIconBackground.setColor(Color.rgb(235, 242, 255));
+        titleIconBackground.setCornerRadius(dp(12));
+        titleIcon.setBackground(titleIconBackground);
+        titleRow.addView(titleIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        LinearLayout titleTextContainer = new LinearLayout(this);
+        titleTextContainer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams titleTextParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        titleTextParams.leftMargin = dp(12);
+        titleTextContainer.setLayoutParams(titleTextParams);
+
+        TextView title = new TextView(this);
+        title.setText("Export Session Schedule");
+        title.setTextColor(COLOR_HEADING);
+        title.setTextSize(18);
+        title.setTypeface(null, Typeface.BOLD);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Choose your preferred format");
+        subtitle.setTextColor(Color.rgb(100, 116, 139));
+        subtitle.setTextSize(13);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        subtitleParams.topMargin = dp(3);
+        subtitle.setLayoutParams(subtitleParams);
+
+        titleTextContainer.addView(title);
+        titleTextContainer.addView(subtitle);
+        titleRow.addView(titleTextContainer);
+        modalContent.addView(titleRow);
+
+        View headerDivider = new View(this);
+        headerDivider.setBackgroundColor(COLOR_DIVIDER);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dividerParams.topMargin = dp(18);
+        dividerParams.bottomMargin = dp(14);
+        modalContent.addView(headerDivider, dividerParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(modalContent)
+                .create();
+
+        LinearLayout pdfOption = createExportOptionRow(
+                "PDF Document",
+                "Formatted for printing and sharing",
+                "PDF",
+                Color.rgb(3, 105, 161),
+                Color.rgb(224, 242, 254));
+        LinearLayout.LayoutParams pdfParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pdfOption.setLayoutParams(pdfParams);
+        pdfOption.setOnClickListener(view -> {
+            String timestamp = new SimpleDateFormat(
+                    "yyyyMMdd_HHmm", Locale.getDefault()
+            ).format(new Date());
+            dialog.dismiss();
+            pdfExportLauncher.launch("session_schedule_" + timestamp + ".pdf");
+        });
+        modalContent.addView(pdfOption);
+
+        LinearLayout csvOption = createExportOptionRow(
+                "CSV Spreadsheet",
+                "Easy to open and analyse in Excel",
+                "CSV",
+                Color.rgb(21, 128, 61),
+                Color.rgb(220, 252, 231));
+        LinearLayout.LayoutParams csvParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        csvParams.topMargin = dp(10);
+        csvOption.setLayoutParams(csvParams);
+        csvOption.setOnClickListener(view -> {
+            String timestamp = new SimpleDateFormat(
+                    "yyyyMMdd_HHmm", Locale.getDefault()
+            ).format(new Date());
+            dialog.dismiss();
+            csvExportLauncher.launch("session_schedule_" + timestamp + ".csv");
+        });
+        modalContent.addView(csvOption);
+
+        Button closeButton = new Button(this);
+        closeButton.setText(R.string.search_events_details_close);
+        closeButton.setAllCaps(false);
+        closeButton.setTextSize(13);
+        closeButton.setTextColor(COLOR_PRIMARY);
+        closeButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(235, 240, 250)));
+        closeButton.setMinHeight(dp(44));
+        closeButton.setMinimumHeight(dp(44));
+
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(44));
+        closeParams.gravity = android.view.Gravity.END;
+        closeParams.topMargin = dp(16);
+        closeButton.setLayoutParams(closeParams);
+        modalContent.addView(closeButton);
+        closeButton.setOnClickListener(view -> dialog.dismiss());
+
+        dialog.show();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                    Math.min(
+                            getResources().getDisplayMetrics().widthPixels - dp(40),
+                            dp(420)),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    /**
+     * Creates a selectable export-format row with an icon tile and supporting description.
+     */
+    private LinearLayout createExportOptionRow(
+            String titleText,
+            String descriptionText,
+            String iconText,
+            int iconColor,
+            int iconBackgroundColor) {
+
+        LinearLayout optionRow = new LinearLayout(this);
+        optionRow.setOrientation(LinearLayout.HORIZONTAL);
+        optionRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        optionRow.setPadding(dp(12), dp(12), dp(10), dp(12));
+        optionRow.setClickable(true);
+        optionRow.setFocusable(true);
+        optionRow.setForeground(
+                android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_DIP,
+                        1,
+                        getResources().getDisplayMetrics()) > 0
+                        ? getDrawable(android.R.drawable.list_selector_background)
+                        : null);
+
+        GradientDrawable optionBackground = new GradientDrawable();
+        optionBackground.setColor(Color.rgb(248, 250, 252));
+        optionBackground.setCornerRadius(dp(12));
+        optionBackground.setStroke(dp(1), COLOR_DIVIDER);
+        optionRow.setBackground(optionBackground);
+
+        TextView icon = new TextView(this);
+        icon.setText(iconText);
+        icon.setTextColor(iconColor);
+        icon.setTextSize(11);
+        icon.setTypeface(null, Typeface.BOLD);
+        icon.setGravity(android.view.Gravity.CENTER);
+
+        GradientDrawable iconBackground = new GradientDrawable();
+        iconBackground.setColor(iconBackgroundColor);
+        iconBackground.setCornerRadius(dp(10));
+        icon.setBackground(iconBackground);
+
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        iconParams.rightMargin = dp(12);
+        optionRow.addView(icon, iconParams);
+
+        LinearLayout textContainer = new LinearLayout(this);
+        textContainer.setOrientation(LinearLayout.VERTICAL);
+        textContainer.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView optionTitle = new TextView(this);
+        optionTitle.setText(titleText);
+        optionTitle.setTextColor(COLOR_HEADING);
+        optionTitle.setTextSize(14);
+        optionTitle.setTypeface(null, Typeface.BOLD);
+
+        TextView optionDescription = new TextView(this);
+        optionDescription.setText(descriptionText);
+        optionDescription.setTextColor(Color.rgb(100, 116, 139));
+        optionDescription.setTextSize(12);
+        optionDescription.setPadding(0, dp(3), 0, 0);
+
+        textContainer.addView(optionTitle);
+        textContainer.addView(optionDescription);
+        optionRow.addView(textContainer);
+
+        TextView chevron = new TextView(this);
+        chevron.setText("›");
+        chevron.setTextColor(Color.rgb(100, 116, 139));
+        chevron.setTextSize(25);
+        chevron.setGravity(android.view.Gravity.CENTER);
+        optionRow.addView(chevron);
+
+        return optionRow;
+    }
+
+    /**
+     * Writes the currently displayed session schedule as a CSV file.
+     * Values are escaped according to CSV rules so commas, quotes and new lines
+     * inside session descriptions do not corrupt the exported columns.
+     */
+    private void writeCsvExport(Uri uri) {
+        try (OutputStream outputStream = getContentResolver().openOutputStream(uri)) {
+            if (outputStream == null) {
+                throw new IOException("Unable to open the selected file.");
+            }
+
+            StringBuilder csv = new StringBuilder();
+            csv.append("Session ID,Session Name,Time,Type,Speaker,Room,Description,Event ID,Event Name\n");
+
+            for (Session session : currentlyDisplayedSessions) {
+                Event parentEvent = session.getEventId() > 0
+                        ? databaseHelper.getEventById(session.getEventId()) : null;
+
+                appendCsvRow(csv,
+                        String.valueOf(session.getId()),
+                        safeText(session.getName()),
+                        safeText(session.getTime()),
+                        safeText(session.getType()),
+                        safeText(session.getSpeaker()),
+                        safeText(session.getRoom()),
+                        safeText(session.getDescription()),
+                        (session.getEventId() > 0 ? String.valueOf(session.getEventId()) : ""),
+                        parentEvent == null ? "" : safeText(parentEvent.getName())
+                );
+            }
+
+            outputStream.write(csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            outputStream.flush();
+
+            Toast.makeText(
+                    this,
+                    "CSV schedule exported successfully.",
+                    Toast.LENGTH_LONG
+            ).show();
+        } catch (IOException | RuntimeException exception) {
+            Toast.makeText(
+                    this,
+                    "Could not export the CSV file. Please try again.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    /**
+     * Writes a simple, clean multi-page PDF using Android's built-in PdfDocument API.
+     * No additional PDF library or storage permission is required.
+     */
+    private void writePdfExport(Uri uri) {
+        PdfDocument document = new PdfDocument();
+        OutputStream outputStream = null;
+
+        final int pageWidth = 595;
+        final int pageHeight = 842;
+        final int margin = 42;
+        final int contentWidth = pageWidth - (margin * 2);
+        final int bottomLimit = pageHeight - margin;
+
+        Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        titlePaint.setColor(Color.rgb(23, 70, 162));
+        titlePaint.setTextSize(22);
+        titlePaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+
+        Paint subtitlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        subtitlePaint.setColor(Color.rgb(71, 84, 103));
+        subtitlePaint.setTextSize(10);
+
+        Paint headingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        headingPaint.setColor(Color.rgb(23, 43, 77));
+        headingPaint.setTextSize(13);
+        headingPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+
+        Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bodyPaint.setColor(Color.rgb(51, 65, 85));
+        bodyPaint.setTextSize(10);
+
+        Paint mutedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mutedPaint.setColor(Color.rgb(100, 116, 139));
+        mutedPaint.setTextSize(9);
+
+        Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dividerPaint.setColor(Color.rgb(226, 232, 240));
+        dividerPaint.setStrokeWidth(1);
+
+        int pageNumber = 0;
+        PdfDocument.Page page = null;
+        Canvas canvas = null;
+        int y = margin;
+        try {
+            outputStream = getContentResolver().openOutputStream(uri);
+            if (outputStream == null) {
+                throw new IOException("Unable to open the selected file.");
+            }
+
+            for (int index = 0; index < currentlyDisplayedSessions.size(); index++) {
+                Session session = currentlyDisplayedSessions.get(index);
+
+                // Each session is rendered as a heading followed by readable detail rows.
+                List<String> detailLines = new ArrayList<>();
+                detailLines.add("Time: " + safeText(session.getTime()));
+                detailLines.add("Type: " + safeText(session.getType()));
+                if (hasValue(session.getSpeaker())) detailLines.add("Speaker: " + session.getSpeaker());
+                if (hasValue(session.getRoom())) detailLines.add("Room: " + session.getRoom());
+                if (session.getEventId() > 0) {
+                    Event parentEvent = databaseHelper.getEventById(session.getEventId());
+                    detailLines.add("Event: " +
+                            (parentEvent == null ? "Event ID " + session.getEventId()
+                                    : parentEvent.getName()));
+                }
+                if (hasValue(session.getDescription())) {
+                    detailLines.add("Description: " + session.getDescription());
+                }
+
+                List<String> wrappedLines = new ArrayList<>();
+                for (String line : detailLines) {
+                    wrappedLines.addAll(wrapPdfText(line, bodyPaint, contentWidth));
+                }
+                List<String> wrappedName = wrapPdfText(session.getName(), headingPaint, contentWidth);
+
+                int estimatedHeight = 26 + (wrappedName.size() * 16)
+                        + (wrappedLines.size() * 14) + 18;
+
+                if (page == null || y + estimatedHeight > bottomLimit) {
+                    if (page != null) {
+                        drawPdfFooter(canvas, pageNumber, pageWidth, pageHeight, margin, mutedPaint);
+                        document.finishPage(page);
+                    }
+
+                    pageNumber++;
+                    PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(
+                            pageWidth, pageHeight, pageNumber
+                    ).create();
+                    page = document.startPage(pageInfo);
+                    canvas = page.getCanvas();
+                    y = margin;
+
+                    canvas.drawText("EVENT MANAGER", margin, y, mutedPaint);
+                    y += 24;
+                    canvas.drawText("Session Schedule", margin, y, titlePaint);
+                    y += 20;
+
+                    String contextName = selectedEventId > 0 && hasValue(selectedEventName)
+                            ? "Event: " + selectedEventName : "All saved / filtered sessions";
+                    canvas.drawText(contextName, margin, y, subtitlePaint);
+                    y += 15;
+
+                    String generatedAt = "Generated: " + new SimpleDateFormat(
+                            "dd MMM yyyy, HH:mm", Locale.getDefault()
+                    ).format(new Date());
+                    canvas.drawText(generatedAt, margin, y, subtitlePaint);
+                    y += 16;
+
+                    canvas.drawLine(margin, y, pageWidth - margin, y, dividerPaint);
+                    y += 22;
+                }
+
+                canvas.drawText("Session " + session.getId(), margin, y, mutedPaint);
+                y += 15;
+
+                for (String nameLine : wrappedName) {
+                    canvas.drawText(nameLine, margin, y, headingPaint);
+                    y += 16;
+                }
+
+                for (String detailLine : wrappedLines) {
+                    canvas.drawText(detailLine, margin, y, bodyPaint);
+                    y += 14;
+                }
+
+                y += 8;
+                canvas.drawLine(margin, y, pageWidth - margin, y, dividerPaint);
+                y += 16;
+            }
+
+            if (page != null) {
+                drawPdfFooter(canvas, pageNumber, pageWidth, pageHeight, margin, mutedPaint);
+                document.finishPage(page);
+            }
+
+            document.writeTo(outputStream);
+            outputStream.flush();
+
+            Toast.makeText(
+                    this,
+                    "PDF schedule exported successfully.",
+                    Toast.LENGTH_LONG
+            ).show();
+        } catch (IOException | RuntimeException exception) {
+            Toast.makeText(
+                    this,
+                    "Could not export the PDF file. Please try again.",
+                    Toast.LENGTH_LONG
+            ).show();
+        } finally {
+            try {
+                if (outputStream != null) outputStream.close();
+            } catch (IOException ignored) {
+                // Nothing else can be done if closing the output stream fails.
+            }
+            document.close();
+        }
+    }
+
+    private void drawPdfFooter(
+            Canvas canvas,
+            int pageNumber,
+            int pageWidth,
+            int pageHeight,
+            int margin,
+            Paint paint
+    ) {
+        canvas.drawText(
+                "Event Manager • Page " + pageNumber,
+                margin,
+                pageHeight - 18,
+                paint
+        );
+    }
+
+    /**
+     * Wraps PDF text to fit within the printable content width.
+     */
+    private List<String> wrapPdfText(String text, Paint paint, int maxWidth) {
+        List<String> lines = new ArrayList<>();
+        String value = safeText(text).trim();
+
+        if (value.isEmpty()) {
+            lines.add("-");
+            return lines;
+        }
+
+        StringBuilder line = new StringBuilder();
+        for (String word : value.split("\\s+")) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (paint.measureText(candidate) > maxWidth && line.length() > 0) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+
+        if (line.length() > 0) lines.add(line.toString());
+        return lines;
+    }
+
+    private void appendCsvRow(StringBuilder csv, String... values) {
+        for (int index = 0; index < values.length; index++) {
+            if (index > 0) csv.append(',');
+            String value = values[index] == null ? "" : values[index];
+            csv.append('"').append(value.replace("\"", "\"\"")).append('"');
+        }
+        csv.append('\n');
+    }
+
+    private String safeText(String value) {
+        return value == null ? "" : value.trim();
+    }
+
     private int dp(int value) {
         return (int) (
                 value * getResources().getDisplayMetrics().density + 0.5f

@@ -2,6 +2,12 @@ package com.example.eventmanageradminapp;
 
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.util.Patterns;
@@ -9,17 +15,27 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -52,6 +68,17 @@ public class AddEventActivity extends AppCompatActivity {
 
     private ScrollView formScrollView;
 
+    // Multiple event photos selected through Android's system photo picker.
+    private Button selectEventPhotosButton;
+    private Button takeEventPhotoButton;
+    private TextView selectedEventPhotosCountTextView;
+    private LinearLayout eventPhotoPreviewContainer;
+    private final ArrayList<Uri> selectedEventPhotoUris = new ArrayList<>();
+    private ActivityResultLauncher<String> eventPhotoPickerLauncher;
+    private ActivityResultLauncher<Uri> eventCameraLauncher;
+    private Uri pendingCameraPhotoUri;
+    private File pendingCameraPhotoFile;
+
     // Activity state.
     private String selectedDate;
     private long eventId = 0;
@@ -70,6 +97,7 @@ public class AddEventActivity extends AppCompatActivity {
 
         initialiseViews();
         configureWindowInsets();
+        configureEventPhotoPicker();
 
         Intent intent = getIntent();
         isEditMode = intent.hasExtra("event_id");
@@ -91,6 +119,22 @@ public class AddEventActivity extends AppCompatActivity {
 
             // Require an explicit status selection for a new event.
             eventStatusRadioGroup.clearCheck();
+        }
+
+        // Restore the user's photo selections when MainActivity returns the form
+        // for review after the event confirmation dialog.
+        ArrayList<String> restoredPhotoUris =
+                intent.getStringArrayListExtra("event_photo_uris");
+        if (restoredPhotoUris != null) {
+            for (String uriString : restoredPhotoUris) {
+                if (uriString != null && !uriString.trim().isEmpty()) {
+                    Uri restoredUri = Uri.parse(uriString);
+                    if (!selectedEventPhotoUris.contains(restoredUri)) {
+                        selectedEventPhotoUris.add(restoredUri);
+                    }
+                }
+            }
+            renderEventPhotoPreviews();
         }
 
         eventDateEditText.setOnClickListener(view -> {
@@ -219,8 +263,148 @@ public class AddEventActivity extends AppCompatActivity {
         formScrollView =
                 findViewById(R.id.addEventFormScrollView);
 
+        selectEventPhotosButton = findViewById(R.id.selectEventPhotosButton);
+        takeEventPhotoButton = findViewById(R.id.takeEventPhotoButton);
+        selectedEventPhotosCountTextView = findViewById(R.id.selectedEventPhotosCountTextView);
+        eventPhotoPreviewContainer = findViewById(R.id.eventPhotoPreviewContainer);
+
         // Keep the legacy feedback view hidden. Text fields use setError().
         hideValidationError();
+    }
+
+    // ---------------------------------------------------------------
+    // EVENT PHOTO SELECTION
+    // ---------------------------------------------------------------
+
+    /** Opens Android's system photo picker; no broad storage permission is needed. */
+    private void configureEventPhotoPicker() {
+        eventPhotoPickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.GetMultipleContents(), uris -> {
+                    if (uris == null || uris.isEmpty()) return;
+                    for (Uri uri : uris) {
+                        if (!selectedEventPhotoUris.contains(uri)) {
+                            selectedEventPhotoUris.add(uri);
+                        }
+                    }
+                    renderEventPhotoPreviews();
+                });
+
+        selectEventPhotosButton.setOnClickListener(view ->
+                eventPhotoPickerLauncher.launch("image/*"));
+
+        // Capture a full-resolution image directly into app-specific storage.
+        // FileProvider grants the camera app temporary access without broad storage permissions.
+        eventCameraLauncher = registerForActivityResult(
+                new ActivityResultContracts.TakePicture(), success -> {
+                    if (success && pendingCameraPhotoUri != null) {
+                        if (!selectedEventPhotoUris.contains(pendingCameraPhotoUri)) {
+                            selectedEventPhotoUris.add(pendingCameraPhotoUri);
+                        }
+                        renderEventPhotoPreviews();
+                    } else if (pendingCameraPhotoUri != null) {
+                        // Remove an empty file if the user cancels the camera.
+                        try {
+                            if (pendingCameraPhotoFile != null
+                                    && pendingCameraPhotoFile.exists()
+                                    && pendingCameraPhotoFile.length() == 0) {
+                                //noinspection ResultOfMethodCallIgnored
+                                pendingCameraPhotoFile.delete();
+                            }
+                        } catch (Exception ignored) {
+                            // Cancellation should not prevent the form from remaining usable.
+                        }
+                    }
+                    pendingCameraPhotoUri = null;
+                    pendingCameraPhotoFile = null;
+                });
+
+        takeEventPhotoButton.setOnClickListener(view -> launchEventCamera());
+    }
+
+    /** Creates a private app-specific photo file and launches the system camera. */
+    private void launchEventCamera() {
+        try {
+            File picturesDirectory = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            if (picturesDirectory == null) {
+                picturesDirectory = new File(getFilesDir(), "pictures");
+            }
+            File eventPhotosDirectory = new File(picturesDirectory, "event_photos");
+            if (!eventPhotosDirectory.exists() && !eventPhotosDirectory.mkdirs()) {
+                throw new IOException("Could not create the event photo directory.");
+            }
+
+            File photoFile = File.createTempFile("event_photo_", ".jpg", eventPhotosDirectory);
+            pendingCameraPhotoFile = photoFile;
+            pendingCameraPhotoUri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    photoFile);
+            eventCameraLauncher.launch(pendingCameraPhotoUri);
+        } catch (Exception exception) {
+            pendingCameraPhotoUri = null;
+            pendingCameraPhotoFile = null;
+            Toast.makeText(this, R.string.event_camera_open_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Renders a thumbnail and a remove control for every selected photo. */
+    private void renderEventPhotoPreviews() {
+        eventPhotoPreviewContainer.removeAllViews();
+        selectedEventPhotosCountTextView.setText(getResources().getQuantityString(
+                R.plurals.event_photos_selected_count,
+                selectedEventPhotoUris.size(), selectedEventPhotoUris.size()));
+
+        for (int i = 0; i < selectedEventPhotoUris.size(); i++) {
+            final Uri photoUri = selectedEventPhotoUris.get(i);
+            LinearLayout photoItem = new LinearLayout(this);
+            photoItem.setOrientation(LinearLayout.VERTICAL);
+            photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                    getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            itemParams.setMargins(0, 0, dpToPx(10), 0);
+            photoItem.setLayoutParams(itemParams);
+
+            ImageView thumbnail = new ImageView(this);
+            int previewSize = getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size);
+            thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
+            thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            thumbnail.setContentDescription(getString(R.string.event_photo_preview_description));
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    Bitmap bitmap = ImageDecoder.decodeBitmap(
+                            ImageDecoder.createSource(getContentResolver(), photoUri));
+                    thumbnail.setImageBitmap(bitmap);
+                } else {
+                    thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
+                            getContentResolver(), photoUri));
+                }
+            } catch (Exception ignored) {
+                thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+            }
+            photoItem.addView(thumbnail);
+
+            Button removeButton = new Button(this);
+            removeButton.setText(R.string.remove_event_photo_button);
+            removeButton.setTextSize(11);
+            removeButton.setMinHeight(0);
+            removeButton.setMinimumHeight(0);
+            removeButton.setPadding(dpToPx(6), 0, dpToPx(6), 0);
+            LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(34));
+            removeParams.topMargin = dpToPx(2);
+            removeButton.setLayoutParams(removeParams);
+            removeButton.setOnClickListener(view -> {
+                selectedEventPhotoUris.remove(photoUri);
+                renderEventPhotoPreviews();
+            });
+            photoItem.addView(removeButton);
+            eventPhotoPreviewContainer.addView(photoItem);
+        }
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     // ---------------------------------------------------------------
@@ -585,6 +769,12 @@ public class AddEventActivity extends AppCompatActivity {
         resultIntent.putExtra("event_description", description);
         resultIntent.putExtra("event_contact_email", contactEmail);
         resultIntent.putExtra("event_contact_phone", contactPhone);
+
+        ArrayList<String> selectedPhotoUriStrings = new ArrayList<>();
+        for (Uri uri : selectedEventPhotoUris) {
+            selectedPhotoUriStrings.add(uri.toString());
+        }
+        resultIntent.putStringArrayListExtra("event_photo_uris", selectedPhotoUriStrings);
 
         setResult(RESULT_OK, resultIntent);
         finish();

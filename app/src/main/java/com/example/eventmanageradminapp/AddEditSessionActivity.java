@@ -2,11 +2,19 @@ package com.example.eventmanageradminapp;
 
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -17,8 +25,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 
 import java.util.ArrayList;
+import java.io.File;
+import java.io.IOException;
 
 /**
  * AddEditSessionActivity
@@ -58,6 +71,17 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
     private Button saveSessionButton;
     private Button cancelSessionButton;
+
+    // Optional session photos selected from the gallery or captured by camera.
+    private Button selectSessionPhotosButton;
+    private Button takeSessionPhotoButton;
+    private TextView selectedSessionPhotosCountTextView;
+    private LinearLayout sessionPhotoPreviewContainer;
+    private final ArrayList<Uri> selectedSessionPhotoUris = new ArrayList<>();
+    private ActivityResultLauncher<String> sessionPhotoPickerLauncher;
+    private ActivityResultLauncher<Uri> sessionCameraLauncher;
+    private Uri pendingSessionCameraUri;
+    private File pendingSessionCameraFile;
 
     private final ArrayList<Event> availableEvents = new ArrayList<>();
 
@@ -100,6 +124,7 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
         // Connect Java variables to their XML views.
         initialiseViews();
+        configureSessionPhotoPicker();
 
         // Populate the dropdowns.
         configureSessionTypeSpinner();
@@ -169,6 +194,12 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
         cancelSessionButton =
                 findViewById(R.id.cancelSessionButton);
+
+        selectSessionPhotosButton = findViewById(R.id.selectSessionPhotosButton);
+        takeSessionPhotoButton = findViewById(R.id.takeSessionPhotoButton);
+        selectedSessionPhotosCountTextView =
+                findViewById(R.id.selectedSessionPhotosCountTextView);
+        sessionPhotoPreviewContainer = findViewById(R.id.sessionPhotoPreviewContainer);
     }
 
     /**
@@ -449,6 +480,156 @@ public class AddEditSessionActivity extends AppCompatActivity {
     /**
      * Validates the form and saves a new or updated session.
      */
+    // ---------------------------------------------------------------
+    // SESSION PHOTO SELECTION AND CAMERA CAPTURE
+    // ---------------------------------------------------------------
+
+    private void configureSessionPhotoPicker() {
+        sessionPhotoPickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.GetMultipleContents(), uris -> {
+                    if (uris == null || uris.isEmpty()) return;
+                    for (Uri uri : uris) {
+                        if (!selectedSessionPhotoUris.contains(uri)) {
+                            selectedSessionPhotoUris.add(uri);
+                        }
+                    }
+                    renderSessionPhotoPreviews();
+                });
+
+        selectSessionPhotosButton.setOnClickListener(view ->
+                sessionPhotoPickerLauncher.launch("image/*"));
+
+        sessionCameraLauncher = registerForActivityResult(
+                new ActivityResultContracts.TakePicture(), success -> {
+                    if (success && pendingSessionCameraUri != null) {
+                        if (!selectedSessionPhotoUris.contains(pendingSessionCameraUri)) {
+                            selectedSessionPhotoUris.add(pendingSessionCameraUri);
+                        }
+                        renderSessionPhotoPreviews();
+                    } else if (pendingSessionCameraFile != null
+                            && pendingSessionCameraFile.exists()
+                            && pendingSessionCameraFile.length() == 0) {
+                        //noinspection ResultOfMethodCallIgnored
+                        pendingSessionCameraFile.delete();
+                    }
+                    pendingSessionCameraUri = null;
+                    pendingSessionCameraFile = null;
+                });
+
+        takeSessionPhotoButton.setOnClickListener(view -> launchSessionCamera());
+    }
+
+    private void launchSessionCamera() {
+        try {
+            File picturesDirectory = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            if (picturesDirectory == null) {
+                picturesDirectory = new File(getFilesDir(), "pictures");
+            }
+            File sessionPhotosDirectory = new File(picturesDirectory, "session_photos");
+            if (!sessionPhotosDirectory.exists() && !sessionPhotosDirectory.mkdirs()) {
+                throw new IOException("Could not create the session photo directory.");
+            }
+
+            pendingSessionCameraFile = File.createTempFile(
+                    "session_photo_", ".jpg", sessionPhotosDirectory);
+            pendingSessionCameraUri = FileProvider.getUriForFile(
+                    this, getPackageName() + ".fileprovider", pendingSessionCameraFile);
+            sessionCameraLauncher.launch(pendingSessionCameraUri);
+        } catch (Exception exception) {
+            pendingSessionCameraUri = null;
+            pendingSessionCameraFile = null;
+            Toast.makeText(this, R.string.event_camera_open_failed,
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void renderSessionPhotoPreviews() {
+        sessionPhotoPreviewContainer.removeAllViews();
+        selectedSessionPhotosCountTextView.setText(getResources().getQuantityString(
+                R.plurals.event_photos_selected_count, selectedSessionPhotoUris.size(),
+                selectedSessionPhotoUris.size()));
+
+        for (Uri photoUri : new ArrayList<>(selectedSessionPhotoUris)) {
+            LinearLayout photoItem = new LinearLayout(this);
+            photoItem.setOrientation(LinearLayout.VERTICAL);
+            photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                    getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            itemParams.setMargins(0, 0, dpToPx(10), 0);
+            photoItem.setLayoutParams(itemParams);
+
+            ImageView thumbnail = new ImageView(this);
+            int previewSize = getResources().getDimensionPixelSize(
+                    R.dimen.event_photo_preview_size);
+            thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
+            thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            thumbnail.setContentDescription(
+                    getString(R.string.event_photo_preview_description));
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    thumbnail.setImageBitmap(ImageDecoder.decodeBitmap(
+                            ImageDecoder.createSource(getContentResolver(), photoUri)));
+                } else {
+                    thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
+                            getContentResolver(), photoUri));
+                }
+            } catch (Exception ignored) {
+                thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+            }
+            photoItem.addView(thumbnail);
+
+            Button removeButton = new Button(this);
+            removeButton.setText(R.string.remove_event_photo_button);
+            removeButton.setTextSize(11);
+            removeButton.setMinHeight(0);
+            removeButton.setMinimumHeight(0);
+            removeButton.setPadding(dpToPx(6), 0, dpToPx(6), 0);
+            LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(34));
+            removeParams.topMargin = dpToPx(2);
+            removeButton.setLayoutParams(removeParams);
+            removeButton.setOnClickListener(view -> {
+                selectedSessionPhotoUris.remove(photoUri);
+                renderSessionPhotoPreviews();
+            });
+            photoItem.addView(removeButton);
+            sessionPhotoPreviewContainer.addView(photoItem);
+        }
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    /** Copies new session photos into private storage and records their SQLite metadata. */
+    private int persistSessionPhotos(long savedSessionId) {
+        int failedCount = 0;
+        for (Uri uri : new ArrayList<>(selectedSessionPhotoUris)) {
+            File copiedFile = null;
+            try {
+                copiedFile = PhotoStorageHelper.copyToPrivateStorage(
+                        getApplicationContext(), uri, DatabaseHelper.PHOTO_ENTITY_SESSION);
+                long photoId = databaseHelper.insertPhoto(
+                        DatabaseHelper.PHOTO_ENTITY_SESSION, savedSessionId,
+                        copiedFile.getAbsolutePath());
+                if (photoId == -1) {
+                    failedCount++;
+                    //noinspection ResultOfMethodCallIgnored
+                    copiedFile.delete();
+                }
+            } catch (Exception exception) {
+                failedCount++;
+                if (copiedFile != null && copiedFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    copiedFile.delete();
+                }
+            }
+        }
+        selectedSessionPhotoUris.clear();
+        return failedCount;
+    }
+
     private void saveSession() {
 
         String name = sessionNameEditText.getText().toString().trim();
@@ -599,6 +780,11 @@ public class AddEditSessionActivity extends AppCompatActivity {
             boolean updated = databaseHelper.updateSession(session);
 
             if (updated) {
+                int failedPhotos = persistSessionPhotos(sessionId);
+                if (failedPhotos > 0) {
+                    Toast.makeText(this, failedPhotos + " photo(s) could not be saved locally.",
+                            Toast.LENGTH_LONG).show();
+                }
                 Toast.makeText(
                         this,
                         R.string.session_updated_successfully,
@@ -621,6 +807,11 @@ public class AddEditSessionActivity extends AppCompatActivity {
             long insertedId = databaseHelper.insertSession(session);
 
             if (insertedId != -1) {
+                int failedPhotos = persistSessionPhotos(insertedId);
+                if (failedPhotos > 0) {
+                    Toast.makeText(this, failedPhotos + " photo(s) could not be saved locally.",
+                            Toast.LENGTH_LONG).show();
+                }
                 Toast.makeText(
                         this,
                         R.string.session_saved_successfully,

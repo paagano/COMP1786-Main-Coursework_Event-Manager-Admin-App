@@ -25,7 +25,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Database configuration.
     private static final String DATABASE_NAME = "event_manager.db";
-    private static final int DATABASE_VERSION = 4;
+    private static final int DATABASE_VERSION = 5;
 
     // ---------------------------------------------------------------
     // EVENTS TABLE
@@ -113,6 +113,42 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     ")";
 
     // ---------------------------------------------------------------
+    // PHOTO METADATA TABLE
+    // ---------------------------------------------------------------
+
+    private static final String TABLE_PHOTOS = "photos";
+    private static final String COLUMN_PHOTO_ID = "photo_id";
+    private static final String COLUMN_PHOTO_ENTITY_TYPE = "entity_type";
+    private static final String COLUMN_PHOTO_ENTITY_ID = "entity_id";
+    private static final String COLUMN_PHOTO_LOCAL_PATH = "local_path";
+    private static final String COLUMN_PHOTO_CLOUD_URL = "cloud_url";
+    private static final String COLUMN_PHOTO_STORAGE_PATH = "storage_path";
+    private static final String COLUMN_PHOTO_UPLOAD_STATUS = "upload_status";
+    private static final String COLUMN_PHOTO_CREATED_AT = "created_at";
+    private static final String COLUMN_PHOTO_UPDATED_AT = "updated_at";
+
+    public static final String PHOTO_ENTITY_EVENT = ENTITY_EVENT;
+    public static final String PHOTO_ENTITY_SESSION = ENTITY_SESSION;
+    public static final String PHOTO_STATUS_LOCAL_ONLY = "LOCAL_ONLY";
+    public static final String PHOTO_STATUS_UPLOADING = "UPLOADING";
+    public static final String PHOTO_STATUS_UPLOADED = "UPLOADED";
+    public static final String PHOTO_STATUS_FAILED = "FAILED";
+
+    private static final String CREATE_PHOTOS_TABLE =
+            "CREATE TABLE " + TABLE_PHOTOS + " (" +
+                    COLUMN_PHOTO_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    COLUMN_PHOTO_ENTITY_TYPE + " TEXT NOT NULL, " +
+                    COLUMN_PHOTO_ENTITY_ID + " INTEGER NOT NULL, " +
+                    COLUMN_PHOTO_LOCAL_PATH + " TEXT NOT NULL, " +
+                    COLUMN_PHOTO_CLOUD_URL + " TEXT, " +
+                    COLUMN_PHOTO_STORAGE_PATH + " TEXT, " +
+                    COLUMN_PHOTO_UPLOAD_STATUS + " TEXT NOT NULL DEFAULT 'LOCAL_ONLY', " +
+                    COLUMN_PHOTO_CREATED_AT + " INTEGER NOT NULL, " +
+                    COLUMN_PHOTO_UPDATED_AT + " INTEGER NOT NULL, " +
+                    "CHECK (" + COLUMN_PHOTO_ENTITY_TYPE + " IN ('event', 'session'))" +
+                    ")";
+
+    // ---------------------------------------------------------------
     // DATABASE INITIALISATION AND MIGRATION
     // ---------------------------------------------------------------
 
@@ -131,6 +167,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(CREATE_EVENTS_TABLE);
         db.execSQL(CREATE_SESSIONS_TABLE);
         db.execSQL(CREATE_SYNC_QUEUE_TABLE);
+        db.execSQL(CREATE_PHOTOS_TABLE);
     }
 
     /**
@@ -140,6 +177,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      * Version 2 to 3: creates the sessions table.
      * Version 3 to 4: creates a persistent sync queue and queues existing
      *                 events and sessions for their initial cloud upload.
+     * Version 4 to 5: creates photo metadata storage for multiple photos per record.
      */
     @Override
     public void onUpgrade(
@@ -172,6 +210,157 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.execSQL(CREATE_SYNC_QUEUE_TABLE);
             enqueueExistingRecordsForInitialSync(db);
         }
+
+        if (oldVersion < 5) {
+            db.execSQL(CREATE_PHOTOS_TABLE);
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // PHOTO METADATA OPERATIONS
+    // ---------------------------------------------------------------
+
+    /**
+     * Stores one photo reference for an event or session. Image bytes are kept
+     * as files; this table stores local/cloud references and upload state.
+     * Multiple rows may reference the same parent record.
+     *
+     * @return generated photo ID, or -1 if the photo metadata could not be saved
+     */
+    public long insertPhoto(String entityType, long entityId, String localPath) {
+        if (!isValidPhotoParent(entityType, entityId) || localPath == null
+                || localPath.trim().isEmpty()) {
+            return -1;
+        }
+
+        long now = System.currentTimeMillis();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_PHOTO_ENTITY_TYPE, entityType);
+        values.put(COLUMN_PHOTO_ENTITY_ID, entityId);
+        values.put(COLUMN_PHOTO_LOCAL_PATH, localPath);
+        values.putNull(COLUMN_PHOTO_CLOUD_URL);
+        values.putNull(COLUMN_PHOTO_STORAGE_PATH);
+        values.put(COLUMN_PHOTO_UPLOAD_STATUS, PHOTO_STATUS_LOCAL_ONLY);
+        values.put(COLUMN_PHOTO_CREATED_AT, now);
+        values.put(COLUMN_PHOTO_UPDATED_AT, now);
+        return getWritableDatabase().insert(TABLE_PHOTOS, null, values);
+    }
+
+    /** Returns all photo references for one event or session, oldest first. */
+    public ArrayList<PhotoRecord> getPhotos(String entityType, long entityId) {
+        ArrayList<PhotoRecord> photos = new ArrayList<>();
+        if (!isValidPhotoParent(entityType, entityId)) return photos;
+
+        try (Cursor cursor = getReadableDatabase().query(
+                TABLE_PHOTOS, null,
+                COLUMN_PHOTO_ENTITY_TYPE + " = ? AND " + COLUMN_PHOTO_ENTITY_ID + " = ?",
+                new String[]{entityType, String.valueOf(entityId)},
+                null, null, COLUMN_PHOTO_CREATED_AT + " ASC, " + COLUMN_PHOTO_ID + " ASC")) {
+            while (cursor.moveToNext()) {
+                photos.add(photoFromCursor(cursor));
+            }
+        }
+        return photos;
+    }
+
+    /** Returns one photo reference by its local database ID. */
+    public PhotoRecord getPhotoById(long photoId) {
+        if (photoId <= 0) return null;
+        try (Cursor cursor = getReadableDatabase().query(
+                TABLE_PHOTOS, null, COLUMN_PHOTO_ID + " = ?",
+                new String[]{String.valueOf(photoId)}, null, null, null, "1")) {
+            return cursor.moveToFirst() ? photoFromCursor(cursor) : null;
+        }
+    }
+
+    /** Updates the local file path, cloud URL, storage path and upload state. */
+    public boolean updatePhotoSyncDetails(long photoId, String localPath, String cloudUrl,
+                                          String storagePath, String uploadStatus) {
+        if (photoId <= 0 || uploadStatus == null || uploadStatus.trim().isEmpty()) {
+            return false;
+        }
+        ContentValues values = new ContentValues();
+        if (localPath != null) values.put(COLUMN_PHOTO_LOCAL_PATH, localPath);
+        if (cloudUrl == null || cloudUrl.trim().isEmpty()) values.putNull(COLUMN_PHOTO_CLOUD_URL);
+        else values.put(COLUMN_PHOTO_CLOUD_URL, cloudUrl);
+        if (storagePath == null || storagePath.trim().isEmpty()) values.putNull(COLUMN_PHOTO_STORAGE_PATH);
+        else values.put(COLUMN_PHOTO_STORAGE_PATH, storagePath);
+        values.put(COLUMN_PHOTO_UPLOAD_STATUS, uploadStatus);
+        values.put(COLUMN_PHOTO_UPDATED_AT, System.currentTimeMillis());
+        return getWritableDatabase().update(TABLE_PHOTOS, values, COLUMN_PHOTO_ID + " = ?",
+                new String[]{String.valueOf(photoId)}) > 0;
+    }
+
+    /** Removes one photo's local metadata. Cloud-file deletion is handled by cloud sync. */
+    public boolean deletePhoto(long photoId) {
+        if (photoId <= 0) return false;
+        return getWritableDatabase().delete(TABLE_PHOTOS, COLUMN_PHOTO_ID + " = ?",
+                new String[]{String.valueOf(photoId)}) > 0;
+    }
+
+    /** Removes all photo metadata belonging to a parent record. */
+    private void deletePhotosForParent(SQLiteDatabase db, String entityType, long entityId) {
+        db.delete(TABLE_PHOTOS,
+                COLUMN_PHOTO_ENTITY_TYPE + " = ? AND " + COLUMN_PHOTO_ENTITY_ID + " = ?",
+                new String[]{entityType, String.valueOf(entityId)});
+    }
+
+    /** Validates that the parent entity exists locally. */
+    private boolean isValidPhotoParent(String entityType, long entityId) {
+        if (entityId <= 0) return false;
+        if (ENTITY_EVENT.equals(entityType)) return eventExists(entityId);
+        if (ENTITY_SESSION.equals(entityType)) return getSessionById(entityId) != null;
+        return false;
+    }
+
+    private PhotoRecord photoFromCursor(Cursor cursor) {
+        return new PhotoRecord(
+                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_ID)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_ENTITY_TYPE)),
+                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_ENTITY_ID)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_LOCAL_PATH)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_CLOUD_URL)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_STORAGE_PATH)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_UPLOAD_STATUS)),
+                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_CREATED_AT)),
+                cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_PHOTO_UPDATED_AT)));
+    }
+
+    /** Data object representing one photo and its local/cloud metadata. */
+    public static class PhotoRecord {
+        private final long id;
+        private final String entityType;
+        private final long entityId;
+        private final String localPath;
+        private final String cloudUrl;
+        private final String storagePath;
+        private final String uploadStatus;
+        private final long createdAt;
+        private final long updatedAt;
+
+        public PhotoRecord(long id, String entityType, long entityId, String localPath,
+                           String cloudUrl, String storagePath, String uploadStatus,
+                           long createdAt, long updatedAt) {
+            this.id = id;
+            this.entityType = entityType;
+            this.entityId = entityId;
+            this.localPath = localPath;
+            this.cloudUrl = cloudUrl;
+            this.storagePath = storagePath;
+            this.uploadStatus = uploadStatus;
+            this.createdAt = createdAt;
+            this.updatedAt = updatedAt;
+        }
+
+        public long getId() { return id; }
+        public String getEntityType() { return entityType; }
+        public long getEntityId() { return entityId; }
+        public String getLocalPath() { return localPath; }
+        public String getCloudUrl() { return cloudUrl; }
+        public String getStoragePath() { return storagePath; }
+        public String getUploadStatus() { return uploadStatus; }
+        public long getCreatedAt() { return createdAt; }
+        public long getUpdatedAt() { return updatedAt; }
     }
 
     // ---------------------------------------------------------------
@@ -481,6 +670,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
+            // Remove photo metadata for linked sessions and the event.
+            try (Cursor cursor = db.query(TABLE_SESSIONS, new String[]{COLUMN_SESSION_ID},
+                    COLUMN_SESSION_EVENT_ID + " = ?", new String[]{String.valueOf(eventId)},
+                    null, null, null)) {
+                while (cursor.moveToNext()) {
+                    deletePhotosForParent(db, ENTITY_SESSION, cursor.getLong(0));
+                }
+            }
+            deletePhotosForParent(db, ENTITY_EVENT, eventId);
             db.delete(
                     TABLE_SESSIONS,
                     COLUMN_SESSION_EVENT_ID + " = ?",
@@ -545,6 +743,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         SQLiteDatabase db = getWritableDatabase();
+        deletePhotosForParent(db, ENTITY_SESSION, sessionId);
         db.delete(
                 TABLE_SESSIONS,
                 COLUMN_SESSION_ID + " = ?",
@@ -667,6 +866,16 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
             // Queue the event deletion before removing the local row.
             enqueueSyncOperation(db, ENTITY_EVENT, eventId, OPERATION_DELETE);
+
+            // Remove photo metadata for the event and its linked sessions.
+            try (Cursor cursor = db.query(TABLE_SESSIONS, new String[]{COLUMN_SESSION_ID},
+                    COLUMN_SESSION_EVENT_ID + " = ?", new String[]{String.valueOf(eventId)},
+                    null, null, null)) {
+                while (cursor.moveToNext()) {
+                    deletePhotosForParent(db, ENTITY_SESSION, cursor.getLong(0));
+                }
+            }
+            deletePhotosForParent(db, ENTITY_EVENT, eventId);
 
             db.delete(
                     TABLE_SESSIONS,
@@ -976,6 +1185,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         db.beginTransaction();
         try {
+            deletePhotosForParent(db, ENTITY_SESSION, sessionId);
             int rowsDeleted = db.delete(
                     TABLE_SESSIONS,
                     COLUMN_SESSION_ID + " = ?",

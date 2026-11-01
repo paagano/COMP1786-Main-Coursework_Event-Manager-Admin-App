@@ -10,6 +10,7 @@
     <string name="student_identification">By Philip Agano - Banner ID: 1461592.</string>
     <string name="dashboard_description">Conveniently organise your events in one place.</string>
 
+
     <!-- ========================================================= -->
     <!-- DASHBOARD SUMMARY                                         -->
     <!-- ========================================================= -->
@@ -22,6 +23,7 @@
     <string name="add_event_button">＋ Add Event</string>
     <string name="your_events_heading">Your Events</string>
 
+
     <!-- ========================================================= -->
     <!-- EMPTY STATE                                               -->
     <!-- ========================================================= -->
@@ -29,6 +31,7 @@
     <string name="calendar_icon_description">Calendar icon</string>
     <string name="empty_state_title">No events yet</string>
     <string name="empty_state_message">Tap Add Event to create your first event.</string>
+
 
     <!-- ========================================================= -->
     <!-- ADD / EDIT EVENT FORM                                     -->
@@ -51,7 +54,7 @@
     <string name="event_organiser_label">Event Organiser *</string>
     <string name="event_organiser_hint">e.g. Events Committee</string>
 
-    <!-- Optional event fields -->
+    <!-- Optional event fields introduced for the main coursework -->
     <string name="event_description_label">Event Description (Optional)</string>
     <string name="event_description_hint">Enter a description of the event</string>
 
@@ -67,6 +70,7 @@
     <string name="update_event_button">Update Event</string>
     <string name="cancel_button">Cancel</string>
     <string name="required_fields_note">Fields marked with * are required.</string>
+
 
     <!-- ========================================================= -->
     <!-- EVENT CATEGORIES                                          -->
@@ -88,6 +92,7 @@
     <string name="event_type_social">Social</string>
     <string name="event_type_other">Other</string>
 
+
     <!-- ========================================================= -->
     <!-- EVENT STATUS                                              -->
     <!-- ========================================================= -->
@@ -101,6 +106,7 @@
     <string name="error_event_status_invalid">Please select a valid event status.</string>
 
     <string name="event_card_status">Status: %1$s</string>
+
 
     <!-- ========================================================= -->
     <!-- VALIDATION MESSAGES                                       -->
@@ -119,13 +125,16 @@
     <string name="error_event_organiser_too_long">The event organiser must not exceed 100 characters.</string>
     <string name="error_event_date_invalid">Please enter a valid event date in DD/MM/YYYY format.</string>
 
+    <!-- Optional fields: validate format only when a value is supplied -->
     <string name="error_event_description_too_long">The event description must not exceed 1000 characters.</string>
     <string name="error_event_contact_email_invalid">Please enter a valid contact email address.</string>
     <string name="error_event_contact_email_too_long">The contact email must not exceed 254 characters.</string>
     <string name="error_event_contact_phone_invalid">Please enter a valid contact phone number.</string>
     <string name="error_event_contact_phone_too_long">The contact phone must not exceed 20 characters.</string>
 
+    <!-- Duplicate event validation -->
     <string name="error_duplicate_event">An event with this name and date already exists.</string>
+
 
     <!-- ========================================================= -->
     <!-- EVENT CARD LABELS                                         -->
@@ -145,6 +154,7 @@
     <string name="delete_event_content_description">Delete event: %1$s</string>
     <string name="edit_event_content_description">Edit event: %1$s</string>
 
+
     <!-- ========================================================= -->
     <!-- EVENT CONFIRMATION                                        -->
     <!-- ========================================================= -->
@@ -153,6 +163,7 @@
     <string name="event_confirmation_message">Review the event details below. Choose Confirm to save or Back to make changes.</string>
     <string name="event_confirmation_confirm">Confirm and Save</string>
     <string name="event_confirmation_back">Back to Edit</string>
+
 
     <!-- ========================================================= -->
     <!-- DELETE CONFIRMATION                                       -->
@@ -167,6 +178,7 @@
     <string name="event_updated_successfully">Event updated successfully.</string>
     <string name="event_not_found">This event could not be found.</string>
 
+
     <!-- ========================================================= -->
     <!-- DATABASE FEEDBACK                                         -->
     <!-- ========================================================= -->
@@ -178,11 +190,13 @@
     <string name="database_delete_error">Unable to delete the event. Please try again.</string>
     <string name="database_initialisation_error">Unable to initialise the event database.</string>
 
+
     <!-- ========================================================= -->
     <!-- FORMATTED DATE                                            -->
     <!-- ========================================================= -->
 
     <string name="date_format">%1$02d/%2$02d/%3$04d</string>
+
 
     <!-- ========================================================= -->
     <!-- MANAGE SESSIONS SCREEN                                    -->
@@ -203,10 +217,8 @@
     <string name="sessions_icon_description">Sessions icon</string>
     <string name="empty_sessions_title">No sessions yet</string>
     <string name="empty_sessions_message">Tap Add Session to create your first session.</string>
-    <string name="search_sessions_hint">Search sessions by name or description</string>
-    <string name="search_sessions_no_results">No matching sessions found.</string>
-    <string name="clear_search_button">Clear</string>
 
+    <!-- Temporary Add Session feedback -->
     <string name="add_session_next_step_message">The Add Session form will be connected in the next step.</string>
 
     <!-- Session card details -->
@@ -218,6 +230,7 @@
     <string name="session_card_description">Description: %1$s</string>
     <string name="manage_sessions_button">Manage Sessions</string>
     <string name="back_to_dashboard_button">← Back to Dashboard</string>
+
 
     <!-- ========================================================= -->
     <!-- ADD / EDIT SESSION FORM                                   -->
@@ -286,11 +299,11 @@
     <string name="session_update_failed">Unable to update the session. Please try again.</string>
     <string name="session_not_found">The selected session could not be found.</string>
 
-    <!-- Session edit and delete actions -->
+    <!-- SESSION EDIT AND DELETE ACTIONS -->
     <string name="edit_session_button">Edit</string>
     <string name="delete_session_button">Delete</string>
     <string name="delete_session_confirmation_title">Delete Session</string>
-    <string name="delete_session_confirmation_message">Are you sure you want to delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="delete_session_confirmation_message">Are you sure you want to delete "%1$s"? This action cannot be undone.</string>
     <string name="session_deleted_successfully">Session deleted successfully.</string>
     <string name="session_delete_failed">Unable to delete the session. Please try again.</string>
 
@@ -302,6 +315,7 @@
     <string name="error_session_event_no_longer_exists">The selected event no longer exists. Please select an available event.</string>
 
     <string name="view_sessions_button">View Sessions</string>
+
     <string name="sessions_for_event_title">Sessions for: %1$s</string>
     <string name="session_card_event">Event: %1$s</string>
 
@@ -314,10 +328,6 @@
         <item quantity="other">%1$d sessions</item>
     </plurals>
 
-    <!-- ========================================================= -->
-    <!-- SEARCH EVENTS                                              -->
-    <!-- ========================================================= -->
-
     <string name="search_events_button">Search Events</string>
     <string name="search_events_title">Search Events</string>
     <string name="search_events_description">Search saved events by name or description. Enter a few letters to find matching events.</string>
@@ -325,46 +335,71 @@
     <string name="search_events_empty">No events to display. Try another search or add an event.</string>
     <string name="search_events_no_results">No matching events found.</string>
     <string name="search_events_details_close">Close</string>
-    <string name="view_details_button">View Details</string>
-
     <plurals name="search_events_result_count">
         <item quantity="one">%1$d event found</item>
         <item quantity="other">%1$d events found</item>
     </plurals>
 
+
+
+    <!-- Event photo selection -->
+    <string name="event_photos_label">Event Photos (Optional)</string>
+    <string name="event_photos_help">Choose one or more photos from your device. You can remove any photo before saving.</string>
+    <string name="select_event_photos_button">＋ Select Photos</string>
+    <string name="event_photos_none_selected">No photos selected</string>
+    <plurals name="event_photos_selected_count">
+        <item quantity="one">%1$d photo selected</item>
+        <item quantity="other">%1$d photos selected</item>
+    </plurals>
+    <string name="event_photo_preview_description">Selected event photo preview</string>
+    <string name="remove_event_photo_button">Remove</string>
+    <dimen name="event_photo_preview_size">88dp</dimen>
+
     <!-- ========================================================= -->
-    <!-- ADVANCED EVENT SEARCH - REQUIREMENT D3                     -->
+    <!-- CLOUD SYNCHRONISATION                                     -->
     <!-- ========================================================= -->
-
-    <string name="advanced_search_title">Advanced Search</string>
-    <string name="advanced_search_description">Narrow event results using the event date and organiser.</string>
-    <string name="advanced_search_date_label">Event date</string>
-    <string name="advanced_search_no_date_selected">Any date</string>
-    <string name="advanced_search_choose_date">Choose Date</string>
-    <string name="advanced_search_clear_date">Clear Date</string>
-    <string name="advanced_search_selected_date">Selected date: %1$s</string>
-    <string name="advanced_search_remove_date">Remove date filter</string>
-    <string name="advanced_search_organiser_label">Organiser</string>
-    <string name="advanced_search_organiser_hint">Enter organiser name</string>
-    <string name="advanced_search_reset_filters">Reset All Filters</string>
-
-    <!-- Advanced Search expand/collapse controls -->
-    <string name="advanced_search_expand_indicator">▼</string>
-    <string name="advanced_search_collapse_indicator">▲</string>
-    <string name="advanced_search_expand_description">Expand Advanced Search filters</string>
-    <string name="advanced_search_collapse_description">Collapse Advanced Search filters</string>
-
-    <string name="event_details_title">Event Details</string>
-    <string name="session_details_title">Session Details</string>
 
     <string name="sync_to_cloud_button">Sync to Cloud</string>
     <string name="cloud_sync_ready">Cloud sync ready. Your local changes are saved on this device.</string>
-    <string name="cloud_sync_starting">Establishing network connection and preparing cloud synchronisation...</string>
-    <string name="cloud_sync_no_changes">Already synchronised. No pending changes to upload.</string>
-    <string name="cloud_sync_progress">Synchronising: %1$d of %2$d operations completed. Successful: %3$d. Failed: %4$d.</string>
-    <string name="cloud_sync_completed">Cloud sync finished. Successful: %1$d. Failed: %2$d. Still pending: %3$d.</string>
-    <string name="cloud_sync_failed">Cloud synchronisation failed: %1$s</string>
+    <string name="cloud_sync_starting">Starting cloud sync&#8230;</string>
+    <string name="cloud_sync_no_changes">No local changes to sync.</string>
+    <string name="cloud_sync_progress">Syncing %1$d of %2$d records (%3$d succeeded, %4$d failed)</string>
+    <string name="cloud_sync_completed">Cloud sync completed: %1$d succeeded, %2$d failed, %3$d pending.</string>
+    <string name="cloud_sync_failed">Cloud sync failed: %1$s</string>
 
 
+    <!-- ========================================================= -->
+    <!-- ADVANCED SEARCH AND DETAILS                               -->
+    <!-- ========================================================= -->
+
+    <string name="advanced_search_title">Advanced Search</string>
+    <string name="advanced_search_date_label">Filter by Date</string>
+    <string name="advanced_search_choose_date">Choose Date</string>
+    <string name="advanced_search_clear_date">Clear Date</string>
+    <string name="advanced_search_organiser_label">Filter by Organiser</string>
+    <string name="advanced_search_organiser_hint">e.g. Events Committee</string>
+    <string name="advanced_search_reset_filters">Reset Filters</string>
+    <string name="advanced_search_no_date_selected">No date selected</string>
+    <string name="advanced_search_collapse_indicator">⌃</string>
+    <string name="advanced_search_expand_indicator">⌄</string>
+    <string name="advanced_search_collapse_description">Collapse advanced search</string>
+    <string name="advanced_search_expand_description">Expand advanced search</string>
+    <string name="advanced_search_selected_date">Selected date: %1$s</string>
+    <string name="advanced_search_remove_date">Remove Date</string>
+    <string name="event_details_title">Event Details</string>
+
+
+    <!-- ========================================================= -->
+    <!-- ADDITIONAL SESSION DETAILS                                -->
+    <!-- ========================================================= -->
+
+    <string name="export_schedule_button">Export Schedule</string>
+    <string name="search_sessions_hint">Search sessions&#8230;</string>
+    <string name="clear_search_button">Clear</string>
+    <string name="search_sessions_no_results">No matching sessions found.</string>
+    <string name="view_details_button">View Details</string>
+    <string name="session_details_title">Session Details</string>
+    <string name="take_event_photo_button">Take Photo</string>
+    <string name="event_camera_open_failed">Could not open the camera. Please try again.</string>
 
 </resources>

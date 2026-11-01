@@ -60,7 +60,7 @@
         android:paddingBottom="12dp"
         android:background="#F4F7FB">
 
-        <!-- Professional event summary dashboard -->
+        <!-- Event summary dashboard -->
         <LinearLayout
             android:id="@+id/eventSummaryCard"
             android:layout_width="match_parent"

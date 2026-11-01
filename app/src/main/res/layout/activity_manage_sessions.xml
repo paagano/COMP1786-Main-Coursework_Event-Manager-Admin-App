@@ -243,17 +243,20 @@
                 android:textColor="#FFFFFF"
                 android:textSize="16sp" />
 
+            <!-- Export session schedules. -->
             <Button
-                android:id="@+id/backToDashboardButton"
+                android:id="@+id/exportScheduleButton"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
-                android:layout_marginTop="6dp"
-                android:backgroundTint="#E2E8F0"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#D9E6FC"
                 android:minHeight="44dp"
-                android:text="@string/back_to_dashboard_button"
+                android:text="@string/export_schedule_button"
                 android:textAllCaps="false"
-                android:textColor="#1E293B"
-                android:textSize="14sp" />
+                android:textColor="#1746A2"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
         </LinearLayout>
     </LinearLayout>
 
@@ -401,4 +404,20 @@
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
+
+    <!-- Fixed bottom navigation button, matching the Search Events page. -->
+    <Button
+        android:id="@+id/backToDashboardButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="8dp"
+        android:backgroundTint="#E2E8F0"
+        android:minHeight="48dp"
+        android:text="@string/back_to_dashboard_button"
+        android:textAllCaps="false"
+        android:textColor="#172B4D"
+        android:textSize="14sp" />
 </LinearLayout>

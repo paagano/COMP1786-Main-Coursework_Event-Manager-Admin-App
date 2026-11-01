@@ -46,7 +46,7 @@ dependencies {
     // Cloud Firestore for cloud synchronisation.
     implementation("com.google.firebase:firebase-firestore")
 
-    // Authentication
+    // Firebase Authentication
     implementation("com.google.firebase:firebase-auth")
 
     implementation("androidx.work:work-runtime:2.10.1")
@@ -54,5 +54,11 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
+
+    // QR code generation for saved sessions.
+    implementation("com.google.zxing:core:3.5.3")
+
+    // Firebase Storage for event and session photo uploads.
+    implementation("com.google.firebase:firebase-storage")
 
 }

@@ -9,7 +9,7 @@
     android:padding="20dp"
     tools:context=".SearchEventsActivity">
 
-    <!-- Fixed search screen heading -->
+    <!-- Fixed search screen heading - retained -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -18,6 +18,7 @@
         android:textSize="24sp"
         android:textStyle="bold" />
 
+    <!-- Fixed description - retained -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -26,35 +27,41 @@
         android:textColor="#64748B"
         android:textSize="14sp" />
 
-    <!-- Basic search field remains visible -->
+    <!-- Primary search field -->
     <EditText
         android:id="@+id/eventSearchEditText"
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:layout_marginTop="14dp"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
         android:background="@android:drawable/edit_text"
+        android:backgroundTint="#FFFFFF"
+        android:elevation="2dp"
         android:hint="@string/search_events_hint"
         android:imeOptions="actionSearch"
         android:importantForAutofill="no"
         android:inputType="text"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:singleLine="true" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="#172B4D"
+        android:textColorHint="#94A3B8"
+        android:textSize="14sp" />
 
-    <!-- Clickable Advanced Search header -->
+    <!-- Advanced Search header -->
     <LinearLayout
         android:id="@+id/advancedSearchHeader"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="50dp"
+        android:layout_marginTop="14dp"
         android:background="#E8EEF8"
         android:clickable="true"
+        android:contentDescription="@string/advanced_search_expand_description"
         android:focusable="true"
+        android:foreground="?android:attr/selectableItemBackground"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:contentDescription="@string/advanced_search_expand_description">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
 
         <TextView
             android:layout_width="0dp"
@@ -69,6 +76,8 @@
             android:id="@+id/advancedSearchToggleIndicator"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
             android:text="@string/advanced_search_expand_indicator"
             android:textColor="#1746A2"
             android:textSize="18sp"
@@ -76,30 +85,31 @@
 
     </LinearLayout>
 
-    <!-- Collapsible content: Event Date and Organiser filters -->
+    <!-- Collapsible advanced filters -->
     <LinearLayout
         android:id="@+id/advancedSearchContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:background="#FFFFFF"
         android:elevation="2dp"
         android:orientation="vertical"
-        android:padding="12dp"
+        android:padding="14dp"
         android:visibility="gone">
 
-        <!-- Event Date subsection -->
+        <!-- Event date filter -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/advanced_search_date_label"
-            android:textColor="#334155"
+            android:textColor="#172B4D"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -108,6 +118,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:paddingEnd="6dp"
                 android:text="@string/advanced_search_no_date_selected"
                 android:textColor="#64748B"
                 android:textSize="13sp" />
@@ -116,69 +127,82 @@
                 android:id="@+id/selectDateButton"
                 android:layout_width="wrap_content"
                 android:layout_height="42dp"
-                android:backgroundTint="#E2E8F0"
+                android:backgroundTint="#E8EEF8"
+                android:minWidth="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:text="@string/advanced_search_choose_date"
                 android:textAllCaps="false"
-                android:textColor="#172B4D"
+                android:textColor="#1746A2"
                 android:textSize="12sp" />
 
             <Button
                 android:id="@+id/clearDateButton"
                 android:layout_width="wrap_content"
                 android:layout_height="42dp"
-                android:layout_marginStart="4dp"
-                android:backgroundTint="#E2E8F0"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#F1F5F9"
+                android:minWidth="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:text="@string/advanced_search_clear_date"
                 android:textAllCaps="false"
-                android:textColor="#172B4D"
+                android:textColor="#475569"
                 android:textSize="12sp" />
 
         </LinearLayout>
 
-        <!-- Organiser subsection -->
+        <!-- Organiser filter -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="14dp"
             android:text="@string/advanced_search_organiser_label"
-            android:textColor="#334155"
+            android:textColor="#172B4D"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <EditText
             android:id="@+id/organiserSearchEditText"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
             android:background="@android:drawable/edit_text"
+            android:backgroundTint="#FFFFFF"
             android:hint="@string/advanced_search_organiser_hint"
             android:importantForAutofill="no"
             android:inputType="textCapWords"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:singleLine="true" />
+            android:singleLine="true"
+            android:textColor="#172B4D"
+            android:textColorHint="#94A3B8"
+            android:textSize="14sp" />
 
     </LinearLayout>
 
-    <!-- Reset stays visible even when Advanced Search is collapsed -->
+    <!-- Reset filters - always visible -->
     <Button
         android:id="@+id/clearSearchButton"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="44dp"
+        android:layout_marginTop="10dp"
         android:backgroundTint="#E2E8F0"
         android:text="@string/advanced_search_reset_filters"
         android:textAllCaps="false"
-        android:textColor="#172B4D" />
+        android:textColor="#172B4D"
+        android:textSize="14sp" />
 
-    <!-- Results count remains visible above the scrollable results -->
+    <!-- Results summary remains fixed above the list -->
     <TextView
         android:id="@+id/searchResultsSummaryTextView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:layout_marginBottom="8dp"
-        android:textColor="#475569"
+        android:textColor="#334155"
         android:textSize="14sp"
+        android:textStyle="bold"
         tools:text="3 events found" />
 
     <!-- Only the event results scroll -->
@@ -194,10 +218,12 @@
             android:background="@android:color/transparent"
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
-            android:dividerHeight="10dp"
-            android:paddingBottom="8dp"
+            android:dividerHeight="12dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="10dp"
             android:scrollbars="vertical" />
 
+        <!-- Empty search state -->
         <TextView
             android:id="@+id/searchEmptyStateTextView"
             android:layout_width="match_parent"
@@ -211,7 +237,7 @@
 
     </FrameLayout>
 
-    <!-- Fixed bottom navigation button -->
+    <!-- Fixed bottom navigation button - retained -->
     <Button
         android:id="@+id/searchBackButton"
         android:layout_width="match_parent"
