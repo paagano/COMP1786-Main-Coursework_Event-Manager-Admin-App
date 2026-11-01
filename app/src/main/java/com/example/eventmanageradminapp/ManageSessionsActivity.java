@@ -928,6 +928,34 @@ public class ManageSessionsActivity extends AppCompatActivity {
             );
         }
 
+        // Session photo gallery, including private-cloud retrieval and individual deletion.
+        ArrayList<DatabaseHelper.PhotoRecord> sessionPhotos =
+                databaseHelper.getPhotos(DatabaseHelper.PHOTO_ENTITY_SESSION, session.getId());
+        Button viewSessionPhotosButton = new Button(this);
+        viewSessionPhotosButton.setText(
+                "View Photos (" + sessionPhotos.size() + ")");
+        viewSessionPhotosButton.setAllCaps(false);
+        viewSessionPhotosButton.setTextSize(13);
+        viewSessionPhotosButton.setTextColor(COLOR_PRIMARY);
+        viewSessionPhotosButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(235, 242, 255)));
+        viewSessionPhotosButton.setMinHeight(dp(44));
+        viewSessionPhotosButton.setMinimumHeight(dp(44));
+        LinearLayout.LayoutParams sessionPhotoButtonParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        sessionPhotoButtonParams.topMargin = dp(12);
+        detailsContainer.addView(viewSessionPhotosButton, sessionPhotoButtonParams);
+        viewSessionPhotosButton.setOnClickListener(view ->
+                PhotoGalleryHelper.showGallery(
+                        ManageSessionsActivity.this,
+                        databaseHelper,
+                        DatabaseHelper.PHOTO_ENTITY_SESSION,
+                        session.getId(),
+                        "Session Photos",
+                        this::loadSessions
+                ));
+
         modalContent.addView(
                 detailsContainer,
                 new LinearLayout.LayoutParams(

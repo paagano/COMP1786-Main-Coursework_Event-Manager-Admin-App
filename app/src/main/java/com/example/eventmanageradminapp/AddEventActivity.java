@@ -74,6 +74,8 @@ public class AddEventActivity extends AppCompatActivity {
     private TextView selectedEventPhotosCountTextView;
     private LinearLayout eventPhotoPreviewContainer;
     private final ArrayList<Uri> selectedEventPhotoUris = new ArrayList<>();
+    private final ArrayList<DatabaseHelper.PhotoRecord> existingEventPhotos = new ArrayList<>();
+    private DatabaseHelper databaseHelper;
     private ActivityResultLauncher<String> eventPhotoPickerLauncher;
     private ActivityResultLauncher<Uri> eventCameraLauncher;
     private Uri pendingCameraPhotoUri;
@@ -96,6 +98,7 @@ public class AddEventActivity extends AppCompatActivity {
         setContentView(R.layout.activity_add_event);
 
         initialiseViews();
+        databaseHelper = new DatabaseHelper(this);
         configureWindowInsets();
         configureEventPhotoPicker();
 
@@ -107,6 +110,7 @@ public class AddEventActivity extends AppCompatActivity {
 
             // Restore the existing event's details, including optional fields.
             populateFormForEditing(intent);
+            loadExistingEventPhotos();
 
             titleView.setText(R.string.edit_event_title);
             descriptionView.setText(R.string.edit_event_description);
@@ -350,40 +354,59 @@ public class AddEventActivity extends AppCompatActivity {
     /** Renders a thumbnail and a remove control for every selected photo. */
     private void renderEventPhotoPreviews() {
         eventPhotoPreviewContainer.removeAllViews();
+        int totalPhotos = existingEventPhotos.size() + selectedEventPhotoUris.size();
         selectedEventPhotosCountTextView.setText(getResources().getQuantityString(
-                R.plurals.event_photos_selected_count,
-                selectedEventPhotoUris.size(), selectedEventPhotoUris.size()));
+                R.plurals.event_photos_selected_count, totalPhotos, totalPhotos));
 
-        for (int i = 0; i < selectedEventPhotoUris.size(); i++) {
-            final Uri photoUri = selectedEventPhotoUris.get(i);
-            LinearLayout photoItem = new LinearLayout(this);
-            photoItem.setOrientation(LinearLayout.VERTICAL);
-            photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
-                    getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            itemParams.setMargins(0, 0, dpToPx(10), 0);
-            photoItem.setLayoutParams(itemParams);
-
-            ImageView thumbnail = new ImageView(this);
-            int previewSize = getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size);
-            thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
-            thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumbnail.setContentDescription(getString(R.string.event_photo_preview_description));
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    Bitmap bitmap = ImageDecoder.decodeBitmap(
-                            ImageDecoder.createSource(getContentResolver(), photoUri));
-                    thumbnail.setImageBitmap(bitmap);
-                } else {
-                    thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
-                            getContentResolver(), photoUri));
-                }
-            } catch (Exception ignored) {
-                thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+        // Existing SQLite photos are displayed first and are not re-inserted on save.
+        for (DatabaseHelper.PhotoRecord photo : new ArrayList<>(existingEventPhotos)) {
+            File file = new File(photo.getLocalPath());
+            if (file.exists()) {
+                addEventPhotoPreview(Uri.fromFile(file), null);
+            } else {
+                addEventPhotoPreview(null, null);
             }
-            photoItem.addView(thumbnail);
+        }
 
+        for (Uri photoUri : new ArrayList<>(selectedEventPhotoUris)) {
+            addEventPhotoPreview(photoUri, () -> {
+                selectedEventPhotoUris.remove(photoUri);
+                renderEventPhotoPreviews();
+            });
+        }
+    }
+
+    private void addEventPhotoPreview(Uri photoUri, Runnable removeAction) {
+        LinearLayout photoItem = new LinearLayout(this);
+        photoItem.setOrientation(LinearLayout.VERTICAL);
+        photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        itemParams.setMargins(0, 0, dpToPx(10), 0);
+        photoItem.setLayoutParams(itemParams);
+
+        ImageView thumbnail = new ImageView(this);
+        int previewSize = getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size);
+        thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
+        thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumbnail.setContentDescription(getString(R.string.event_photo_preview_description));
+        try {
+            if (photoUri == null) {
+                thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                thumbnail.setImageBitmap(ImageDecoder.decodeBitmap(
+                        ImageDecoder.createSource(getContentResolver(), photoUri)));
+            } else {
+                thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
+                        getContentResolver(), photoUri));
+            }
+        } catch (Exception ignored) {
+            thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+        }
+        photoItem.addView(thumbnail);
+
+        if (removeAction != null) {
             Button removeButton = new Button(this);
             removeButton.setText(R.string.remove_event_photo_button);
             removeButton.setTextSize(11);
@@ -394,13 +417,19 @@ public class AddEventActivity extends AppCompatActivity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(34));
             removeParams.topMargin = dpToPx(2);
             removeButton.setLayoutParams(removeParams);
-            removeButton.setOnClickListener(view -> {
-                selectedEventPhotoUris.remove(photoUri);
-                renderEventPhotoPreviews();
-            });
+            removeButton.setOnClickListener(view -> removeAction.run());
             photoItem.addView(removeButton);
-            eventPhotoPreviewContainer.addView(photoItem);
         }
+        eventPhotoPreviewContainer.addView(photoItem);
+    }
+
+    private void loadExistingEventPhotos() {
+        existingEventPhotos.clear();
+        if (eventId > 0 && databaseHelper != null) {
+            existingEventPhotos.addAll(databaseHelper.getPhotos(
+                    DatabaseHelper.PHOTO_ENTITY_EVENT, eventId));
+        }
+        renderEventPhotoPreviews();
     }
 
     private int dpToPx(int dp) {
@@ -1004,3 +1033,4 @@ public class AddEventActivity extends AppCompatActivity {
         }
     }
 }
+

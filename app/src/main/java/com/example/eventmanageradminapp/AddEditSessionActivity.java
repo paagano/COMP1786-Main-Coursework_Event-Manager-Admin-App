@@ -78,6 +78,7 @@ public class AddEditSessionActivity extends AppCompatActivity {
     private TextView selectedSessionPhotosCountTextView;
     private LinearLayout sessionPhotoPreviewContainer;
     private final ArrayList<Uri> selectedSessionPhotoUris = new ArrayList<>();
+    private final ArrayList<DatabaseHelper.PhotoRecord> existingSessionPhotos = new ArrayList<>();
     private ActivityResultLauncher<String> sessionPhotoPickerLauncher;
     private ActivityResultLauncher<Uri> sessionCameraLauncher;
     private Uri pendingSessionCameraUri;
@@ -332,6 +333,8 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
         // Select the event already linked to this session.
         selectLinkedEvent(sessionToEdit.getEventId());
+
+        loadExistingSessionPhotos();
     }
 
     /**
@@ -545,40 +548,54 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
     private void renderSessionPhotoPreviews() {
         sessionPhotoPreviewContainer.removeAllViews();
+        int totalPhotos = existingSessionPhotos.size() + selectedSessionPhotoUris.size();
         selectedSessionPhotosCountTextView.setText(getResources().getQuantityString(
-                R.plurals.event_photos_selected_count, selectedSessionPhotoUris.size(),
-                selectedSessionPhotoUris.size()));
+                R.plurals.event_photos_selected_count, totalPhotos, totalPhotos));
+
+        for (DatabaseHelper.PhotoRecord photo : new ArrayList<>(existingSessionPhotos)) {
+            File file = new File(photo.getLocalPath());
+            addSessionPhotoPreview(file.exists() ? Uri.fromFile(file) : null, null);
+        }
 
         for (Uri photoUri : new ArrayList<>(selectedSessionPhotoUris)) {
-            LinearLayout photoItem = new LinearLayout(this);
-            photoItem.setOrientation(LinearLayout.VERTICAL);
-            photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
-                    getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            itemParams.setMargins(0, 0, dpToPx(10), 0);
-            photoItem.setLayoutParams(itemParams);
+            addSessionPhotoPreview(photoUri, () -> {
+                selectedSessionPhotoUris.remove(photoUri);
+                renderSessionPhotoPreviews();
+            });
+        }
+    }
 
-            ImageView thumbnail = new ImageView(this);
-            int previewSize = getResources().getDimensionPixelSize(
-                    R.dimen.event_photo_preview_size);
-            thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
-            thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumbnail.setContentDescription(
-                    getString(R.string.event_photo_preview_description));
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    thumbnail.setImageBitmap(ImageDecoder.decodeBitmap(
-                            ImageDecoder.createSource(getContentResolver(), photoUri)));
-                } else {
-                    thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
-                            getContentResolver(), photoUri));
-                }
-            } catch (Exception ignored) {
+    private void addSessionPhotoPreview(Uri photoUri, Runnable removeAction) {
+        LinearLayout photoItem = new LinearLayout(this);
+        photoItem.setOrientation(LinearLayout.VERTICAL);
+        photoItem.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        itemParams.setMargins(0, 0, dpToPx(10), 0);
+        photoItem.setLayoutParams(itemParams);
+
+        ImageView thumbnail = new ImageView(this);
+        int previewSize = getResources().getDimensionPixelSize(R.dimen.event_photo_preview_size);
+        thumbnail.setLayoutParams(new LinearLayout.LayoutParams(previewSize, previewSize));
+        thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumbnail.setContentDescription(getString(R.string.event_photo_preview_description));
+        try {
+            if (photoUri == null) {
                 thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                thumbnail.setImageBitmap(ImageDecoder.decodeBitmap(
+                        ImageDecoder.createSource(getContentResolver(), photoUri)));
+            } else {
+                thumbnail.setImageBitmap(MediaStore.Images.Media.getBitmap(
+                        getContentResolver(), photoUri));
             }
-            photoItem.addView(thumbnail);
+        } catch (Exception ignored) {
+            thumbnail.setImageResource(android.R.drawable.ic_menu_report_image);
+        }
+        photoItem.addView(thumbnail);
 
+        if (removeAction != null) {
             Button removeButton = new Button(this);
             removeButton.setText(R.string.remove_event_photo_button);
             removeButton.setTextSize(11);
@@ -589,13 +606,19 @@ public class AddEditSessionActivity extends AppCompatActivity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(34));
             removeParams.topMargin = dpToPx(2);
             removeButton.setLayoutParams(removeParams);
-            removeButton.setOnClickListener(view -> {
-                selectedSessionPhotoUris.remove(photoUri);
-                renderSessionPhotoPreviews();
-            });
+            removeButton.setOnClickListener(view -> removeAction.run());
             photoItem.addView(removeButton);
-            sessionPhotoPreviewContainer.addView(photoItem);
         }
+        sessionPhotoPreviewContainer.addView(photoItem);
+    }
+
+    private void loadExistingSessionPhotos() {
+        existingSessionPhotos.clear();
+        if (sessionId > 0) {
+            existingSessionPhotos.addAll(databaseHelper.getPhotos(
+                    DatabaseHelper.PHOTO_ENTITY_SESSION, sessionId));
+        }
+        renderSessionPhotoPreviews();
     }
 
     private int dpToPx(int dp) {
@@ -840,3 +863,4 @@ public class AddEditSessionActivity extends AppCompatActivity {
         }
     }
 }
+

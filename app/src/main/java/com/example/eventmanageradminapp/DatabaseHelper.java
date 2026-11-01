@@ -263,6 +263,21 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return photos;
     }
 
+    /** Returns photos that still need to be uploaded to Supabase. */
+    public ArrayList<PhotoRecord> getPendingPhotoUploads() {
+        ArrayList<PhotoRecord> photos = new ArrayList<>();
+        try (Cursor cursor = getReadableDatabase().query(
+                TABLE_PHOTOS, null,
+                COLUMN_PHOTO_UPLOAD_STATUS + " IN (?, ?)",
+                new String[]{PHOTO_STATUS_LOCAL_ONLY, PHOTO_STATUS_FAILED},
+                null, null, COLUMN_PHOTO_CREATED_AT + " ASC, " + COLUMN_PHOTO_ID + " ASC")) {
+            while (cursor.moveToNext()) {
+                photos.add(photoFromCursor(cursor));
+            }
+        }
+        return photos;
+    }
+
     /** Returns one photo reference by its local database ID. */
     public PhotoRecord getPhotoById(long photoId) {
         if (photoId <= 0) return null;
@@ -1419,3 +1434,4 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return value == null ? "" : value;
     }
 }
+

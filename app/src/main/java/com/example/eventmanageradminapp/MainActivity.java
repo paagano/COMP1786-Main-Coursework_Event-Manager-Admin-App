@@ -17,19 +17,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
 
-import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -134,7 +123,6 @@ public class MainActivity extends AppCompatActivity {
         configureExpandCollapseAllEventsButton();
         configureCloudSyncButton();
         configureCloudDownloadButton();
-        configureSupabaseAuthenticationTest();
 
         // Register hourly background sync and request a sync when the app starts.
         SyncScheduler.schedule(getApplicationContext());
@@ -710,280 +698,6 @@ public class MainActivity extends AppCompatActivity {
     // TEMPORARY FIREBASE-TO-SUPABASE TESTS
     // ---------------------------------------------------------------
 
-    /**
-     * Temporarily exposes authentication and sample-upload tests.
-     * Long-press the cloud sync status message to choose a test.
-     * Firebase tokens are never displayed or logged.
-     */
-    private void configureSupabaseAuthenticationTest() {
-        if (cloudSyncStatusTextView == null) {
-            return;
-        }
-
-        cloudSyncStatusTextView.setOnLongClickListener(view -> {
-            new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Supabase Test")
-                    .setItems(new String[]{
-                            "Verify Firebase authentication",
-                            "Upload sample PNG image",
-                            "Retrieve uploaded sample PNG",
-                            "Delete uploaded sample PNG"
-                    }, (dialog, which) -> runSupabaseRequestTest(which))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            return true;
-        });
-    }
-
-    /**
-     * Runs temporary Firebase/Supabase tests.
-     * Action 0 verifies authentication, action 1 uploads a sample PNG,
-     * action 2 requests a signed URL and downloads the PNG, and action 3
-     * deletes the previously uploaded sample PNG.
-     */
-    private void runSupabaseRequestTest(int testAction) {
-        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-
-        if (currentUser == null) {
-            showSupabaseAuthenticationResult(
-                    "Firebase user unavailable",
-                    "No Firebase user is currently signed in. Please try again after authentication is initialised."
-            );
-            return;
-        }
-
-        String progressMessage;
-        if (testAction == 1) {
-            progressMessage = "Uploading a sample image to Supabase...";
-        } else if (testAction == 2) {
-            progressMessage = "Requesting a private photo URL from Supabase...";
-        } else if (testAction == 3) {
-            progressMessage = "Deleting the sample image from Supabase...";
-        } else {
-            progressMessage = "Testing Firebase authentication with Supabase...";
-        }
-
-        if (cloudSyncStatusTextView != null) {
-            cloudSyncStatusTextView.setText(progressMessage);
-            cloudSyncStatusTextView.setTextColor(Color.rgb(71, 85, 105));
-        }
-
-        currentUser.getIdToken(false)
-                .addOnSuccessListener(result -> {
-                    String idToken = result.getToken();
-                    if (idToken == null || idToken.trim().isEmpty()) {
-                        showSupabaseAuthenticationResult(
-                                "Token unavailable",
-                                "Firebase did not return an ID token. Please try again."
-                        );
-                        return;
-                    }
-
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    executor.execute(() -> {
-                        HttpURLConnection connection = null;
-                        String responseBody = "";
-                        int statusCode = -1;
-                        String failureMessage = null;
-                        int retrievedBytes = -1;
-                        String retrievedContentType = "";
-
-                        try {
-                            URL endpoint = new URL(
-                                    "https://jyewhswjupzfpspscztw.supabase.co/functions/v1/event-manager-photos"
-                            );
-                            connection = (HttpURLConnection) endpoint.openConnection();
-                            connection.setRequestMethod("POST");
-                            connection.setConnectTimeout(20000);
-                            connection.setReadTimeout(20000);
-                            connection.setDoOutput(true);
-                            connection.setRequestProperty("Authorization", "Bearer " + idToken);
-                            connection.setRequestProperty("Accept", "application/json");
-
-                            byte[] requestBody;
-                            if (testAction == 1) {
-                                // A tiny, transparent 1x1 PNG used only to verify the upload path.
-                                requestBody = android.util.Base64.decode(
-                                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII=",
-                                        android.util.Base64.DEFAULT
-                                );
-                                connection.setRequestProperty("x-action", "upload");
-                                connection.setRequestProperty("x-entity-type", "event");
-                                connection.setRequestProperty("x-entity-id", "upload-test");
-                                connection.setRequestProperty("Content-Type", "image/png");
-                            } else if (testAction == 2) {
-                                requestBody = "{}".getBytes(StandardCharsets.UTF_8);
-                                connection.setRequestProperty("x-action", "get-url");
-                                connection.setRequestProperty(
-                                        "x-storage-path",
-                                        "jRInGAXKpCVaGwSLHjdozLKukEG3/event/upload-test/132801b7-6c89-4a12-be64-97b19170f3cb.png"
-                                );
-                                connection.setRequestProperty(
-                                        "Content-Type", "application/json; charset=UTF-8");
-                            } else if (testAction == 3) {
-                                requestBody = "{}".getBytes(StandardCharsets.UTF_8);
-                                connection.setRequestProperty("x-action", "delete");
-                                connection.setRequestProperty(
-                                        "x-storage-path",
-                                        "jRInGAXKpCVaGwSLHjdozLKukEG3/event/upload-test/132801b7-6c89-4a12-be64-97b19170f3cb.png"
-                                );
-                                connection.setRequestProperty(
-                                        "Content-Type", "application/json; charset=UTF-8");
-                            } else {
-                                requestBody = "{}".getBytes(StandardCharsets.UTF_8);
-                                connection.setRequestProperty(
-                                        "Content-Type", "application/json; charset=UTF-8");
-                            }
-
-                            connection.setFixedLengthStreamingMode(requestBody.length);
-                            try (java.io.OutputStream output = connection.getOutputStream()) {
-                                output.write(requestBody);
-                            }
-
-                            statusCode = connection.getResponseCode();
-                            InputStream responseStream = statusCode >= 200 && statusCode < 400
-                                    ? connection.getInputStream()
-                                    : connection.getErrorStream();
-
-                            if (responseStream != null) {
-                                StringBuilder response = new StringBuilder();
-                                try (BufferedReader reader = new BufferedReader(
-                                        new InputStreamReader(responseStream, StandardCharsets.UTF_8))) {
-                                    String line;
-                                    while ((line = reader.readLine()) != null) {
-                                        response.append(line).append('\n');
-                                    }
-                                }
-                                responseBody = response.toString().trim();
-                            }
-
-                            // A signed URL is used immediately and never displayed or logged.
-                            if (testAction == 2 && statusCode >= 200 && statusCode < 300) {
-                                JSONObject json = new JSONObject(responseBody);
-                                String signedUrl = json.optString("signedUrl", "");
-                                if (signedUrl.isEmpty()) {
-                                    failureMessage = "The function did not return a signed URL.";
-                                } else {
-                                    HttpURLConnection imageConnection = null;
-                                    try {
-                                        imageConnection = (HttpURLConnection)
-                                                new URL(signedUrl).openConnection();
-                                        imageConnection.setRequestMethod("GET");
-                                        imageConnection.setConnectTimeout(20000);
-                                        imageConnection.setReadTimeout(20000);
-                                        int imageStatus = imageConnection.getResponseCode();
-                                        retrievedContentType = imageConnection.getContentType() == null
-                                                ? "unknown" : imageConnection.getContentType();
-                                        if (imageStatus >= 200 && imageStatus < 300) {
-                                            try (InputStream imageStream = imageConnection.getInputStream()) {
-                                                byte[] buffer = new byte[4096];
-                                                int count;
-                                                while ((count = imageStream.read(buffer)) != -1) {
-                                                    retrievedBytes += count;
-                                                }
-                                            }
-                                            statusCode = imageStatus;
-                                        } else {
-                                            statusCode = imageStatus;
-                                            failureMessage = "Signed URL was returned, but image download failed.";
-                                        }
-                                    } finally {
-                                        if (imageConnection != null) {
-                                            imageConnection.disconnect();
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (Exception exception) {
-                            failureMessage = exception instanceof java.net.SocketTimeoutException
-                                    ? "The request timed out. Check the network and Edge Function availability."
-                                    : "The request could not be completed. Check the function, storage path and network.";
-                        } finally {
-                            if (connection != null) {
-                                connection.disconnect();
-                            }
-                            executor.shutdown();
-                        }
-
-                        final int finalStatusCode = statusCode;
-                        final String finalResponseBody = responseBody;
-                        final String finalFailureMessage = failureMessage;
-                        final int finalRetrievedBytes = retrievedBytes;
-                        final String finalRetrievedContentType = retrievedContentType;
-
-                        runOnUiThread(() -> {
-                            if (finalFailureMessage != null) {
-                                showSupabaseAuthenticationResult(
-                                        "Supabase test failed",
-                                        finalFailureMessage + "\nHTTP status: " + finalStatusCode
-                                );
-                                return;
-                            }
-
-                            String safeResponse = finalResponseBody;
-                            try {
-                                JSONObject json = new JSONObject(finalResponseBody);
-                                if (testAction == 1 && json.optBoolean("success", false)) {
-                                    safeResponse = "Sample PNG uploaded successfully."
-                                            + "\nHTTP status: " + finalStatusCode
-                                            + "\nStorage path: " + json.optString("storagePath", "not returned")
-                                            + "\nOwner identity: verified from Firebase token";
-                                } else if (testAction == 2 && finalRetrievedBytes >= 0) {
-                                    safeResponse = "Private image retrieved successfully."
-                                            + "\nSigned URL: used privately (not displayed)"
-                                            + "\nImage HTTP status: " + finalStatusCode
-                                            + "\nContent type: " + finalRetrievedContentType
-                                            + "\nBytes received: " + finalRetrievedBytes;
-                                } else if (testAction == 3 && json.optBoolean("deleted", false)) {
-                                    safeResponse = "Sample PNG deleted successfully."
-                                            + "\nHTTP status: " + finalStatusCode
-                                            + "\nStorage object removed: Yes";
-                                } else if (testAction == 0 && json.optBoolean("authenticated", false)) {
-                                    safeResponse = "Firebase token verified successfully."
-                                            + "\nFirebase project: " + json.optString("firebaseProject", "not provided")
-                                            + "\nHTTP status: " + finalStatusCode
-                                            + "\nUser identity returned: "
-                                            + (json.optString("userId", "").isEmpty() ? "No" : "Yes");
-                                } else {
-                                    safeResponse = json.optString("error", finalResponseBody);
-                                }
-                            } catch (Exception ignored) {
-                                // Display a safe response if the endpoint did not return JSON.
-                            }
-
-                            showSupabaseAuthenticationResult(
-                                    "HTTP " + finalStatusCode,
-                                    safeResponse.isEmpty()
-                                            ? "The endpoint returned an empty response."
-                                            : safeResponse
-                            );
-                        });
-                    });
-                })
-                .addOnFailureListener(exception -> showSupabaseAuthenticationResult(
-                        "Could not retrieve Firebase token",
-                        "Firebase could not retrieve an ID token. Check the user's sign-in state and try again."
-                ));
-    }
-
-    /** Displays a safe test result without exposing the Firebase ID token. */
-    private void showSupabaseAuthenticationResult(String title, String message) {
-        if (isFinishing() || isDestroyed()) {
-            return;
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("OK", (dialog, which) -> {
-                    if (cloudSyncStatusTextView != null) {
-                        cloudSyncStatusTextView.setText("Cloud sync ready. Your local changes are saved on this device.");
-                        cloudSyncStatusTextView.setTextColor(Color.rgb(71, 85, 105));
-                    }
-                })
-                .show();
-    }
-
     // ---------------------------------------------------------------
     // FIRESTORE CLOUD SYNCHRONISATION BUTTON
     // ---------------------------------------------------------------
@@ -995,6 +709,9 @@ public class MainActivity extends AppCompatActivity {
     private void configureCloudSyncButton() {
 
         syncToCloudButton.setOnClickListener(view -> {
+
+            // Upload pending event/session photos to Supabase independently of Firestore.
+            PhotoUploadWorker.enqueueNow(getApplicationContext());
 
             // A new sync starts with fresh counters and cancels any pending status reset.
             cloudSyncStatusHandler.removeCallbacks(restoreCloudSyncReadyMessage);
@@ -1639,6 +1356,34 @@ public class MainActivity extends AppCompatActivity {
                 10
         );
 
+        // Event photo gallery: previews and full-screen viewing are loaded on demand.
+        ArrayList<DatabaseHelper.PhotoRecord> eventPhotos =
+                databaseHelper.getPhotos(DatabaseHelper.PHOTO_ENTITY_EVENT, event.getId());
+        if (!eventPhotos.isEmpty()) {
+            Button viewEventPhotosButton = new Button(this);
+            viewEventPhotosButton.setText("View Photos (" + eventPhotos.size() + ")");
+            viewEventPhotosButton.setAllCaps(false);
+            viewEventPhotosButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            viewEventPhotosButton.setTextColor(Color.rgb(29, 78, 216));
+            viewEventPhotosButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(Color.rgb(235, 242, 255)));
+            viewEventPhotosButton.setMinHeight(dpToPixels(42));
+            viewEventPhotosButton.setMinimumHeight(dpToPixels(42));
+            LinearLayout.LayoutParams photoButtonParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dpToPixels(42));
+            photoButtonParams.topMargin = dpToPixels(10);
+            cardContent.addView(viewEventPhotosButton, photoButtonParams);
+            viewEventPhotosButton.setOnClickListener(view ->
+                    PhotoGalleryHelper.showGallery(
+                            MainActivity.this,
+                            databaseHelper,
+                            DatabaseHelper.PHOTO_ENTITY_EVENT,
+                            event.getId(),
+                            "Event Photos",
+                            MainActivity.this::loadEventsFromDatabase
+                    ));
+        }
+
         // Separate event details from the collapsible event-management actions.
         View separator = new View(this);
         separator.setBackgroundColor(Color.rgb(226, 232, 240));
@@ -2031,3 +1776,4 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 }
+
