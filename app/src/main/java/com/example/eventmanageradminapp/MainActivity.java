@@ -338,6 +338,13 @@ public class MainActivity extends AppCompatActivity {
                     String contactEmail = resultIntent.getStringExtra("event_contact_email");
                     String contactPhone = resultIntent.getStringExtra("event_contact_phone");
 
+                    // Optional GPS coordinates captured in AddEventActivity.
+                    Double latitude = resultIntent.hasExtra("event_latitude")
+                            ? resultIntent.getDoubleExtra("event_latitude", 0) : null;
+                    Double longitude = resultIntent.hasExtra("event_longitude")
+                            ? resultIntent.getDoubleExtra("event_longitude", 0) : null;
+                    String gpsAddress = resultIntent.getStringExtra("event_gps_address");
+
                     boolean isEditMode = resultIntent.getBooleanExtra(
                             "is_edit_mode", false);
                     long eventId = resultIntent.getLongExtra("event_id", 0);
@@ -357,7 +364,8 @@ public class MainActivity extends AppCompatActivity {
                             eventId, name, date, location, organiser, type, status,
                             description == null ? "" : description,
                             contactEmail == null ? "" : contactEmail,
-                            contactPhone == null ? "" : contactPhone
+                            contactPhone == null ? "" : contactPhone,
+                            latitude, longitude, gpsAddress
                     );
 
                     if (isEditMode && eventId <= 0) {
@@ -455,6 +463,15 @@ public class MainActivity extends AppCompatActivity {
                     R.string.event_card_contact_phone, event.getContactPhone()));
         }
 
+        if (event.getLatitude() != null && event.getLongitude() != null) {
+            String gpsDisplay = event.getGpsAddress() == null
+                    || event.getGpsAddress().trim().isEmpty()
+                    ? String.format(java.util.Locale.getDefault(), "%.6f, %.6f",
+                    event.getLatitude(), event.getLongitude())
+                    : event.getGpsAddress();
+            details.append("\nGPS venue: ").append(gpsDisplay);
+        }
+
         new AlertDialog.Builder(this)
                 .setTitle(R.string.event_confirmation_title)
                 .setMessage(event.getName() + "\n\n" + details)
@@ -488,7 +505,8 @@ public class MainActivity extends AppCompatActivity {
             Event newEvent = new Event(
                     event.getName(), event.getDate(), event.getLocation(),
                     event.getOrganiser(), event.getType(), event.getStatus(),
-                    event.getDescription(), event.getContactEmail(), event.getContactPhone()
+                    event.getDescription(), event.getContactEmail(), event.getContactPhone(),
+                    event.getLatitude(), event.getLongitude(), event.getGpsAddress()
             );
 
             savedEventId = databaseHelper.insertEvent(newEvent);
@@ -573,6 +591,11 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("event_description", event.getDescription());
         intent.putExtra("event_contact_email", event.getContactEmail());
         intent.putExtra("event_contact_phone", event.getContactPhone());
+        if (event.getLatitude() != null && event.getLongitude() != null) {
+            intent.putExtra("event_latitude", event.getLatitude());
+            intent.putExtra("event_longitude", event.getLongitude());
+            intent.putExtra("event_gps_address", event.getGpsAddress());
+        }
         if (pendingEventPhotoUris != null && !pendingEventPhotoUris.isEmpty()) {
             intent.putStringArrayListExtra("event_photo_uris",
                     new ArrayList<>(pendingEventPhotoUris));
@@ -1010,6 +1033,11 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("event_description", event.getDescription());
         intent.putExtra("event_contact_email", event.getContactEmail());
         intent.putExtra("event_contact_phone", event.getContactPhone());
+        if (event.getLatitude() != null && event.getLongitude() != null) {
+            intent.putExtra("event_latitude", event.getLatitude());
+            intent.putExtra("event_longitude", event.getLongitude());
+            intent.putExtra("event_gps_address", event.getGpsAddress());
+        }
 
         eventFormLauncher.launch(intent);
     }
@@ -1356,12 +1384,46 @@ public class MainActivity extends AppCompatActivity {
                 10
         );
 
+        // Optional GPS venue details. Existing manually entered location remains unchanged.
+        if (event.getLatitude() != null && event.getLongitude() != null) {
+            String gpsDisplay = event.getGpsAddress() == null
+                    || event.getGpsAddress().trim().isEmpty()
+                    ? String.format(java.util.Locale.getDefault(), "%.6f, %.6f",
+                    event.getLatitude(), event.getLongitude())
+                    : event.getGpsAddress();
+
+            addIconDetailRow(
+                    cardContent,
+                    "◎",
+                    "GPS venue: " + gpsDisplay,
+                    Color.rgb(71, 85, 105),
+                    9
+            );
+
+            Button directionsButton = new Button(this);
+            directionsButton.setText("Open GPS Location in Maps");
+            directionsButton.setAllCaps(false);
+            directionsButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            directionsButton.setTextColor(Color.rgb(29, 78, 216));
+            directionsButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(Color.rgb(235, 242, 255)));
+            directionsButton.setMinHeight(dpToPixels(42));
+            directionsButton.setMinimumHeight(dpToPixels(42));
+
+            LinearLayout.LayoutParams directionsParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dpToPixels(42));
+            directionsParams.topMargin = dpToPixels(8);
+            cardContent.addView(directionsButton, directionsParams);
+            directionsButton.setOnClickListener(view -> openEventLocationInMaps(event));
+        }
+
         // Event photo gallery: previews and full-screen viewing are loaded on demand.
         ArrayList<DatabaseHelper.PhotoRecord> eventPhotos =
                 databaseHelper.getPhotos(DatabaseHelper.PHOTO_ENTITY_EVENT, event.getId());
-        if (!eventPhotos.isEmpty()) {
+        {
             Button viewEventPhotosButton = new Button(this);
-            viewEventPhotosButton.setText("View Photos (" + eventPhotos.size() + ")");
+            viewEventPhotosButton.setText(eventPhotos.isEmpty()
+                    ? "View Photos" : "View Photos (" + eventPhotos.size() + ")");
             viewEventPhotosButton.setAllCaps(false);
             viewEventPhotosButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             viewEventPhotosButton.setTextColor(Color.rgb(29, 78, 216));
@@ -1611,6 +1673,48 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------------
+    // OPEN GPS VENUE IN GOOGLE MAPS (NO MAPS SDK REQUIRED)
+    // ---------------------------------------------------------------
+
+    private void openEventLocationInMaps(Event event) {
+        if (event == null || event.getLatitude() == null || event.getLongitude() == null) {
+            Toast.makeText(this, "GPS coordinates are not available for this event.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String coordinates = event.getLatitude() + "," + event.getLongitude();
+        String label = event.getName() == null ? "Event venue" : event.getName();
+
+        // Prefer turn-by-turn navigation; fall back to the standard map pin URI.
+        Intent navigationIntent = new Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.parse("google.navigation:q=" + coordinates)
+        );
+
+        try {
+            startActivity(navigationIntent);
+            return;
+        } catch (android.content.ActivityNotFoundException ignored) {
+            // Continue with the standard geo URI if turn-by-turn navigation is unavailable.
+        }
+
+        Intent mapIntent = new Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.parse("geo:" + coordinates + "?q="
+                        + coordinates + "("
+                        + android.net.Uri.encode(label) + ")")
+        );
+
+        try {
+            startActivity(mapIntent);
+        } catch (android.content.ActivityNotFoundException exception) {
+            Toast.makeText(this, "No maps application is available on this device.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ---------------------------------------------------------------
     // OPEN SESSIONS FOR A SELECTED EVENT
     // ---------------------------------------------------------------
 
@@ -1776,4 +1880,3 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 }
-

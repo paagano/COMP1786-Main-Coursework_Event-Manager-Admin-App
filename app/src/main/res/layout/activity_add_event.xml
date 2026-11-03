@@ -206,6 +206,23 @@
                     android:paddingEnd="12dp"
                     android:textSize="15sp" />
 
+                <Button
+                    android:id="@+id/detectEventLocationButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/gps_detect_location_button"
+                    android:textAllCaps="false" />
+
+                <TextView
+                    android:id="@+id/eventGpsAddressTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/gps_location_not_detected"
+                    android:textColor="#64748B"
+                    android:textSize="12sp" />
+
                 <!-- 6. Event organiser -->
                 <TextView
                     android:layout_width="match_parent"
@@ -356,13 +373,13 @@
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
-<!--                <TextView-->
-<!--                    android:layout_width="match_parent"-->
-<!--                    android:layout_height="wrap_content"-->
-<!--                    android:layout_marginTop="3dp"-->
-<!--                    android:text="@string/event_photos_help"-->
-<!--                    android:textColor="#64748B"-->
-<!--                    android:textSize="12sp" />-->
+                <!--                <TextView-->
+                <!--                    android:layout_width="match_parent"-->
+                <!--                    android:layout_height="wrap_content"-->
+                <!--                    android:layout_marginTop="3dp"-->
+                <!--                    android:text="@string/event_photos_help"-->
+                <!--                    android:textColor="#64748B"-->
+                <!--                    android:textSize="12sp" />-->
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -478,4 +495,3 @@
     </LinearLayout>
 
 </LinearLayout>
-

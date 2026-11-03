@@ -402,4 +402,13 @@
     <string name="take_event_photo_button">Take Photo</string>
     <string name="event_camera_open_failed">Could not open the camera. Please try again.</string>
 
+
+    <!-- GPS location capture -->
+    <string name="gps_detect_location_button">◎ Detect My Location</string>
+    <string name="gps_location_not_detected">No GPS location detected yet.</string>
+    <string name="gps_location_detecting">Detecting your location…</string>
+    <string name="gps_location_detected">Location detected: %1$s</string>
+    <string name="gps_permission_denied">Location permission was denied. You can still enter the venue manually.</string>
+    <string name="gps_location_unavailable">Unable to detect your location. Check that Location is enabled and try again.</string>
+
 </resources>

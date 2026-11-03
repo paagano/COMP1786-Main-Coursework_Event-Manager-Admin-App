@@ -89,6 +89,11 @@ public class AddEditSessionActivity extends AppCompatActivity {
     private long sessionId = 0;
     private boolean isEditMode = false;
 
+    // Optional GPS coordinates for the session venue.
+    private Double sessionLatitude;
+    private Double sessionLongitude;
+    private String sessionGpsAddress = "";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -179,6 +184,7 @@ public class AddEditSessionActivity extends AppCompatActivity {
 
         sessionRoomEditText =
                 findViewById(R.id.sessionRoomEditText);
+
 
         sessionDescriptionEditText =
                 findViewById(R.id.sessionDescriptionEditText);
@@ -314,6 +320,10 @@ public class AddEditSessionActivity extends AppCompatActivity {
         populateTimePickersFromSavedValue(sessionToEdit.getTime());
         sessionSpeakerEditText.setText(sessionToEdit.getSpeaker());
         sessionRoomEditText.setText(sessionToEdit.getRoom());
+
+        sessionLatitude = sessionToEdit.getLatitude();
+        sessionLongitude = sessionToEdit.getLongitude();
+        sessionGpsAddress = sessionToEdit.getGpsAddress();
         sessionDescriptionEditText.setText(sessionToEdit.getDescription());
 
         // Select the saved session type in the dropdown.
@@ -795,7 +805,10 @@ public class AddEditSessionActivity extends AppCompatActivity {
                 room,
                 type,
                 description,
-                selectedEventId
+                selectedEventId,
+                sessionLatitude,
+                sessionLongitude,
+                sessionGpsAddress
         );
 
         if (isEditMode) {
@@ -863,4 +876,3 @@ public class AddEditSessionActivity extends AppCompatActivity {
         }
     }
 }
-

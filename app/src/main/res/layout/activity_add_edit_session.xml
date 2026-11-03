@@ -230,6 +230,7 @@
                     android:textColorHint="#98A2B3"
                     android:textSize="15sp" />
 
+
                 <!-- Session type -->
                 <TextView
                     android:layout_width="match_parent"

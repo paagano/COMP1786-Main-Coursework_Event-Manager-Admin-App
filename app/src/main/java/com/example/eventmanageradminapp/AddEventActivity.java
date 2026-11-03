@@ -1,6 +1,8 @@
 package com.example.eventmanageradminapp;
 
+import android.Manifest;
 import android.app.DatePickerDialog;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.graphics.Bitmap;
@@ -11,6 +13,7 @@ import android.provider.MediaStore;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.util.Patterns;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -28,6 +31,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -86,6 +90,15 @@ public class AddEventActivity extends AppCompatActivity {
     private long eventId = 0;
     private boolean isEditMode = false;
 
+    // Optional venue coordinates captured from the device.
+    private Double eventLatitude;
+    private Double eventLongitude;
+    private String eventGpsAddress = "";
+    private Button detectEventLocationButton;
+    private TextView eventGpsAddressTextView;
+    private GpsLocationHelper gpsLocationHelper;
+    private ActivityResultLauncher<String[]> locationPermissionLauncher;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -98,6 +111,7 @@ public class AddEventActivity extends AppCompatActivity {
         setContentView(R.layout.activity_add_event);
 
         initialiseViews();
+        configureGpsLocationCapture();
         databaseHelper = new DatabaseHelper(this);
         configureWindowInsets();
         configureEventPhotoPicker();
@@ -228,6 +242,9 @@ public class AddEventActivity extends AppCompatActivity {
         eventLocationEditText =
                 findViewById(R.id.eventLocationEditText);
 
+        detectEventLocationButton = findViewById(R.id.detectEventLocationButton);
+        eventGpsAddressTextView = findViewById(R.id.eventGpsAddressTextView);
+
         eventOrganiserEditText =
                 findViewById(R.id.eventOrganiserEditText);
 
@@ -274,6 +291,95 @@ public class AddEventActivity extends AppCompatActivity {
 
         // Keep the legacy feedback view hidden. Text fields use setError().
         hideValidationError();
+    }
+
+    // ---------------------------------------------------------------
+    // OPTIONAL GPS LOCATION CAPTURE
+    // ---------------------------------------------------------------
+
+    private void configureGpsLocationCapture() {
+        gpsLocationHelper = new GpsLocationHelper(this);
+        locationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                result -> {
+                    boolean granted = Boolean.TRUE.equals(
+                            result.get(Manifest.permission.ACCESS_FINE_LOCATION))
+                            || Boolean.TRUE.equals(
+                            result.get(Manifest.permission.ACCESS_COARSE_LOCATION));
+                    if (granted) {
+                        captureEventLocation();
+                    } else {
+                        eventGpsAddressTextView.setText(R.string.gps_permission_denied);
+                    }
+                });
+
+        detectEventLocationButton.setOnClickListener(view -> {
+            boolean fineGranted = ContextCompat.checkSelfPermission(this,
+                    Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean coarseGranted = ContextCompat.checkSelfPermission(this,
+                    Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            if (fineGranted || coarseGranted) {
+                captureEventLocation();
+            } else {
+                locationPermissionLauncher.launch(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                });
+            }
+        });
+        updateEventGpsFeedback();
+    }
+
+    private void captureEventLocation() {
+        eventGpsAddressTextView.setText(R.string.gps_location_detecting);
+        detectEventLocationButton.setEnabled(false);
+        gpsLocationHelper.fetchLocation(new GpsLocationHelper.Callback() {
+            @Override
+            public void onLocationDetected(double latitude, double longitude, String address) {
+                eventLatitude = latitude;
+                eventLongitude = longitude;
+                eventGpsAddress = address == null ? "" : address;
+
+                // TEMPORARY GPS diagnostic: inspect these values in Logcat.
+                Log.d("GPS_DEBUG", "Latitude: " + latitude
+                        + ", Longitude: " + longitude
+                        + ", Reverse-geocoded address: " + eventGpsAddress);
+
+                // Auto-fill the existing editable Event Location field.
+                // Prefer the reverse-geocoded address; fall back to coordinates.
+                String locationValue = eventGpsAddress.trim().isEmpty()
+                        ? String.format(Locale.getDefault(), "%.6f, %.6f", latitude, longitude)
+                        : eventGpsAddress;
+                eventLocationEditText.setText(locationValue);
+                eventLocationEditText.setSelection(eventLocationEditText.getText().length());
+
+                eventGpsAddressTextView.setText(
+                        getString(R.string.gps_location_detected, locationValue));
+                detectEventLocationButton.setEnabled(true);
+            }
+
+            @Override
+            public void onError(String message) {
+                eventGpsAddressTextView.setText(getString(
+                        "permission".equals(message)
+                                ? R.string.gps_permission_denied
+                                : R.string.gps_location_unavailable));
+                detectEventLocationButton.setEnabled(true);
+            }
+        });
+    }
+
+    private void updateEventGpsFeedback() {
+        if (eventGpsAddressTextView == null) return;
+        if (eventLatitude != null && eventLongitude != null) {
+            String display = eventGpsAddress == null || eventGpsAddress.trim().isEmpty()
+                    ? String.format(Locale.getDefault(), "%.6f, %.6f",
+                    eventLatitude, eventLongitude) : eventGpsAddress;
+            eventGpsAddressTextView.setText(
+                    getString(R.string.gps_location_detected, display));
+        } else {
+            eventGpsAddressTextView.setText(R.string.gps_location_not_detected);
+        }
     }
 
     // ---------------------------------------------------------------
@@ -450,6 +556,15 @@ public class AddEventActivity extends AppCompatActivity {
         eventLocationEditText.setText(
                 intent.getStringExtra("event_location")
         );
+
+        if (intent.hasExtra("event_latitude")) {
+            eventLatitude = intent.getDoubleExtra("event_latitude", 0);
+        }
+        if (intent.hasExtra("event_longitude")) {
+            eventLongitude = intent.getDoubleExtra("event_longitude", 0);
+        }
+        eventGpsAddress = getOptionalExtra(intent, "event_gps_address");
+        updateEventGpsFeedback();
 
         eventOrganiserEditText.setText(
                 intent.getStringExtra("event_organiser")
@@ -799,6 +914,13 @@ public class AddEventActivity extends AppCompatActivity {
         resultIntent.putExtra("event_contact_email", contactEmail);
         resultIntent.putExtra("event_contact_phone", contactPhone);
 
+        if (eventLatitude != null && eventLongitude != null) {
+            resultIntent.putExtra("event_latitude", eventLatitude);
+            resultIntent.putExtra("event_longitude", eventLongitude);
+            resultIntent.putExtra("event_gps_address",
+                    eventGpsAddress == null ? "" : eventGpsAddress);
+        }
+
         ArrayList<String> selectedPhotoUriStrings = new ArrayList<>();
         for (Uri uri : selectedEventPhotoUris) {
             selectedPhotoUriStrings.add(uri.toString());
@@ -1032,5 +1154,15 @@ public class AddEventActivity extends AppCompatActivity {
             formErrorTextView.setVisibility(View.GONE);
         }
     }
-}
+    @Override
+    protected void onDestroy() {
+        if (gpsLocationHelper != null) {
+            gpsLocationHelper.close();
+        }
+        if (databaseHelper != null) {
+            databaseHelper.close();
+        }
+        super.onDestroy();
+    }
 
+}

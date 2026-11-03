@@ -345,7 +345,10 @@ public class FirestoreSyncService {
                     readString(document, "status"),
                     readString(document, "description"),
                     readString(document, "contactEmail"),
-                    readString(document, "contactPhone")
+                    readString(document, "contactPhone"),
+                    readDouble(document, "latitude"),
+                    readDouble(document, "longitude"),
+                    readString(document, "gpsAddress")
             );
 
             if (databaseHelper.applyRemoteEvent(event)) applied++;
@@ -391,7 +394,10 @@ public class FirestoreSyncService {
                     readString(document, "room"),
                     readString(document, "type"),
                     readString(document, "description"),
-                    eventId
+                    eventId,
+                    readDouble(document, "latitude"),
+                    readDouble(document, "longitude"),
+                    readString(document, "gpsAddress")
             );
 
             if (databaseHelper.applyRemoteSession(session)) applied++;
@@ -412,6 +418,10 @@ public class FirestoreSyncService {
         data.put("description", event.getDescription());
         data.put("contactEmail", event.getContactEmail());
         data.put("contactPhone", event.getContactPhone());
+        // Optional GPS fields. Null coordinates are supported for older/manual records.
+        data.put("latitude", event.getLatitude());
+        data.put("longitude", event.getLongitude());
+        data.put("gpsAddress", event.getGpsAddress());
         data.put("recordType", DatabaseHelper.ENTITY_EVENT);
         data.put("deleted", false);
         data.put("updatedAt", System.currentTimeMillis());
@@ -430,6 +440,10 @@ public class FirestoreSyncService {
         data.put("eventId", session.getEventId());
         data.put("eventDocumentId",
                 session.getEventId() > 0 ? eventDocumentId(session.getEventId()) : null);
+        // Optional GPS fields. Null coordinates are supported for older/manual records.
+        data.put("latitude", session.getLatitude());
+        data.put("longitude", session.getLongitude());
+        data.put("gpsAddress", session.getGpsAddress());
         data.put("recordType", DatabaseHelper.ENTITY_SESSION);
         data.put("deleted", false);
         data.put("updatedAt", System.currentTimeMillis());
@@ -463,6 +477,16 @@ public class FirestoreSyncService {
     private String readString(DocumentSnapshot document, String field) {
         String value = document.getString(field);
         return value == null ? "" : value;
+    }
+
+    /**
+     * Reads an optional numeric GPS field.
+     * Older Firestore documents do not contain these fields, so null is returned
+     * when a field is absent or is not stored as a number.
+     */
+    private Double readDouble(DocumentSnapshot document, String field) {
+        Object value = document.get(field);
+        return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
 
     public boolean isNetworkAvailable() {

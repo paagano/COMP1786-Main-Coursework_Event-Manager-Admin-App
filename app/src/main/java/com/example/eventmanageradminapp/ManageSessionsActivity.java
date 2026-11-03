@@ -629,6 +629,41 @@ public class ManageSessionsActivity extends AppCompatActivity {
         generateQrParams.topMargin = dp(8);
         generateQrButton.setLayoutParams(generateQrParams);
         generateQrButton.setOnClickListener(view -> showSessionQrCode(session));
+
+        // View Photos is a separate card-level action, matching the event
+        // gallery access pattern. Keep it outside the nested Manage Session
+        // actions so it is available without opening that collapsible section.
+        ArrayList<DatabaseHelper.PhotoRecord> sessionPhotos =
+                databaseHelper.getPhotos(
+                        DatabaseHelper.PHOTO_ENTITY_SESSION,
+                        session.getId());
+
+        Button viewPhotosButton = new Button(this);
+        viewPhotosButton.setText("View Photos (" + sessionPhotos.size() + ")");
+        viewPhotosButton.setAllCaps(false);
+        viewPhotosButton.setTextSize(13);
+        viewPhotosButton.setMinHeight(dp(44));
+        viewPhotosButton.setMinimumHeight(dp(44));
+        viewPhotosButton.setTextColor(COLOR_PRIMARY);
+        viewPhotosButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(235, 242, 255)));
+
+        LinearLayout.LayoutParams viewPhotosParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(44));
+        viewPhotosParams.topMargin = dp(8);
+        viewPhotosButton.setLayoutParams(viewPhotosParams);
+        viewPhotosButton.setOnClickListener(view ->
+                PhotoGalleryHelper.showGallery(
+                        ManageSessionsActivity.this,
+                        databaseHelper,
+                        DatabaseHelper.PHOTO_ENTITY_SESSION,
+                        session.getId(),
+                        "Session Photos",
+                        this::loadSessions));
+
+        expandedContent.addView(viewPhotosButton);
         expandedContent.addView(generateQrButton);
 
         manageToggle.setOnClickListener(view -> {

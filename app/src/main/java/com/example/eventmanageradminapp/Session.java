@@ -1,22 +1,7 @@
 package com.example.eventmanageradminapp;
 
-/**
- * Represents a session activity within the Event Manager application.
- *
- * Responsibilities:
- * 1. Store session details.
- * 2. Support automatically generated SQLite session IDs.
- * 3. Support optional speaker, room and description fields.
- * 4. Retain an event ID for the Event-Session relationship
- *    to be implemented in Part A(c).
- *
- * A new session has an ID of 0 until SQLite assigns its database ID.
- */
+/** Represents a session activity within the Event Manager application. */
 public class Session {
-
-    // ---------------------------------------------------------------
-    // SESSION FIELDS
-    // ---------------------------------------------------------------
 
     private final long id;
     private final String name;
@@ -25,36 +10,15 @@ public class Session {
     private final String room;
     private final String type;
     private final String description;
-
-    // Zero means the session has not yet been linked to an event.
     private final long eventId;
+    private final Double latitude;
+    private final Double longitude;
+    private final String gpsAddress;
 
-    // ---------------------------------------------------------------
-    // CONSTRUCTOR
-    // ---------------------------------------------------------------
-
-    /**
-     * Creates a session with its database ID and optional event link.
-     *
-     * @param id          SQLite-generated session ID; 0 for a new session
-     * @param name        required session name
-     * @param time        required session time
-     * @param speaker     optional speaker name
-     * @param room        optional room or venue
-     * @param type        required session type
-     * @param description optional session description
-     * @param eventId     linked event ID; 0 if not yet linked
-     */
-    public Session(
-            long id,
-            String name,
-            String time,
-            String speaker,
-            String room,
-            String type,
-            String description,
-            long eventId
-    ) {
+    /** Full constructor including optional GPS details. */
+    public Session(long id, String name, String time, String speaker,
+                   String room, String type, String description, long eventId,
+                   Double latitude, Double longitude, String gpsAddress) {
         this.id = id;
         this.name = name;
         this.time = time;
@@ -63,94 +27,42 @@ public class Session {
         this.type = type;
         this.description = description;
         this.eventId = eventId;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.gpsAddress = gpsAddress == null ? "" : gpsAddress;
     }
 
-    // ---------------------------------------------------------------
-    // CONVENIENCE CONSTRUCTOR FOR A NEW SESSION
-    // ---------------------------------------------------------------
-
-    /**
-     * Creates a new, unlinked session before it is saved to SQLite.
-     *
-     * The database will generate its ID when the session is inserted.
-     */
-    public Session(
-            String name,
-            String time,
-            String speaker,
-            String room,
-            String type,
-            String description
-    ) {
-        this(
-                0,
-                name,
-                time,
-                speaker,
-                room,
-                type,
-                description,
-                0
-        );
+    /** Backward-compatible constructor used by existing application code. */
+    public Session(long id, String name, String time, String speaker,
+                   String room, String type, String description, long eventId) {
+        this(id, name, time, speaker, room, type, description, eventId,
+                null, null, "");
     }
 
-    // ---------------------------------------------------------------
-    // GETTERS
-    // ---------------------------------------------------------------
-
-    /**
-     * Returns the unique SQLite session ID.
-     */
-    public long getId() {
-        return id;
+    /** Creates a new unlinked session before SQLite assigns its ID. */
+    public Session(String name, String time, String speaker, String room,
+                   String type, String description) {
+        this(0, name, time, speaker, room, type, description, 0,
+                null, null, "");
     }
 
-    /**
-     * Returns the session name.
-     */
-    public String getName() {
-        return name;
+    /** Creates a new session with GPS details and an optional parent event. */
+    public Session(String name, String time, String speaker, String room,
+                   String type, String description, long eventId,
+                   Double latitude, Double longitude, String gpsAddress) {
+        this(0, name, time, speaker, room, type, description, eventId,
+                latitude, longitude, gpsAddress);
     }
 
-    /**
-     * Returns the session time.
-     */
-    public String getTime() {
-        return time;
-    }
-
-    /**
-     * Returns the optional speaker name.
-     */
-    public String getSpeaker() {
-        return speaker;
-    }
-
-    /**
-     * Returns the optional room or venue.
-     */
-    public String getRoom() {
-        return room;
-    }
-
-    /**
-     * Returns the session type.
-     */
-    public String getType() {
-        return type;
-    }
-
-    /**
-     * Returns the optional session description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Returns the linked event ID, or 0 if the session is unlinked.
-     */
-    public long getEventId() {
-        return eventId;
-    }
+    public long getId() { return id; }
+    public String getName() { return name; }
+    public String getTime() { return time; }
+    public String getSpeaker() { return speaker; }
+    public String getRoom() { return room; }
+    public String getType() { return type; }
+    public String getDescription() { return description; }
+    public long getEventId() { return eventId; }
+    public Double getLatitude() { return latitude; }
+    public Double getLongitude() { return longitude; }
+    public String getGpsAddress() { return gpsAddress; }
 }

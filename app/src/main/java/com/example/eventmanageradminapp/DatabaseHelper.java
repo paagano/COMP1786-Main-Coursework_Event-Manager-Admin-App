@@ -25,7 +25,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Database configuration.
     private static final String DATABASE_NAME = "event_manager.db";
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
 
     // ---------------------------------------------------------------
     // EVENTS TABLE
@@ -44,6 +44,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String COLUMN_EVENT_DESCRIPTION = "event_description";
     private static final String COLUMN_CONTACT_EMAIL = "contact_email";
     private static final String COLUMN_CONTACT_PHONE = "contact_phone";
+    private static final String COLUMN_EVENT_LATITUDE = "event_latitude";
+    private static final String COLUMN_EVENT_LONGITUDE = "event_longitude";
+    private static final String COLUMN_EVENT_GPS_ADDRESS = "event_gps_address";
 
     private static final String CREATE_EVENTS_TABLE =
             "CREATE TABLE " + TABLE_EVENTS + " (" +
@@ -56,7 +59,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     COLUMN_STATUS + " TEXT NOT NULL, " +
                     COLUMN_EVENT_DESCRIPTION + " TEXT, " +
                     COLUMN_CONTACT_EMAIL + " TEXT, " +
-                    COLUMN_CONTACT_PHONE + " TEXT" +
+                    COLUMN_CONTACT_PHONE + " TEXT, " +
+                    COLUMN_EVENT_LATITUDE + " REAL, " +
+                    COLUMN_EVENT_LONGITUDE + " REAL, " +
+                    COLUMN_EVENT_GPS_ADDRESS + " TEXT" +
                     ")";
 
     // ---------------------------------------------------------------
@@ -73,6 +79,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String COLUMN_SESSION_TYPE = "session_type";
     private static final String COLUMN_SESSION_DESCRIPTION = "session_description";
     private static final String COLUMN_SESSION_EVENT_ID = "event_id";
+    private static final String COLUMN_SESSION_LATITUDE = "session_latitude";
+    private static final String COLUMN_SESSION_LONGITUDE = "session_longitude";
+    private static final String COLUMN_SESSION_GPS_ADDRESS = "session_gps_address";
 
     private static final String CREATE_SESSIONS_TABLE =
             "CREATE TABLE " + TABLE_SESSIONS + " (" +
@@ -83,7 +92,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     COLUMN_SESSION_ROOM + " TEXT, " +
                     COLUMN_SESSION_TYPE + " TEXT NOT NULL, " +
                     COLUMN_SESSION_DESCRIPTION + " TEXT, " +
-                    COLUMN_SESSION_EVENT_ID + " INTEGER" +
+                    COLUMN_SESSION_EVENT_ID + " INTEGER, " +
+                    COLUMN_SESSION_LATITUDE + " REAL, " +
+                    COLUMN_SESSION_LONGITUDE + " REAL, " +
+                    COLUMN_SESSION_GPS_ADDRESS + " TEXT" +
                     ")";
 
     // ---------------------------------------------------------------
@@ -178,6 +190,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      * Version 3 to 4: creates a persistent sync queue and queues existing
      *                 events and sessions for their initial cloud upload.
      * Version 4 to 5: creates photo metadata storage for multiple photos per record.
+     * Version 5 to 6: adds optional GPS coordinates and readable addresses to events and sessions.
      */
     @Override
     public void onUpgrade(
@@ -213,6 +226,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         if (oldVersion < 5) {
             db.execSQL(CREATE_PHOTOS_TABLE);
+        }
+
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE " + TABLE_EVENTS +
+                    " ADD COLUMN " + COLUMN_EVENT_LATITUDE + " REAL");
+            db.execSQL("ALTER TABLE " + TABLE_EVENTS +
+                    " ADD COLUMN " + COLUMN_EVENT_LONGITUDE + " REAL");
+            db.execSQL("ALTER TABLE " + TABLE_EVENTS +
+                    " ADD COLUMN " + COLUMN_EVENT_GPS_ADDRESS + " TEXT");
+
+            db.execSQL("ALTER TABLE " + TABLE_SESSIONS +
+                    " ADD COLUMN " + COLUMN_SESSION_LATITUDE + " REAL");
+            db.execSQL("ALTER TABLE " + TABLE_SESSIONS +
+                    " ADD COLUMN " + COLUMN_SESSION_LONGITUDE + " REAL");
+            db.execSQL("ALTER TABLE " + TABLE_SESSIONS +
+                    " ADD COLUMN " + COLUMN_SESSION_GPS_ADDRESS + " TEXT");
         }
     }
 
@@ -455,7 +484,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         cursor.getString(statusIndex),
                         nullToEmpty(cursor.getString(descriptionIndex)),
                         nullToEmpty(cursor.getString(contactEmailIndex)),
-                        nullToEmpty(cursor.getString(contactPhoneIndex))
+                        nullToEmpty(cursor.getString(contactPhoneIndex)),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE)),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE)),
+                        nullToEmpty(cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_EVENT_GPS_ADDRESS)))
                 );
 
                 events.add(event);
@@ -555,7 +589,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         cursor.getString(statusIndex),
                         nullToEmpty(cursor.getString(descriptionIndex)),
                         nullToEmpty(cursor.getString(contactEmailIndex)),
-                        nullToEmpty(cursor.getString(contactPhoneIndex))
+                        nullToEmpty(cursor.getString(contactPhoneIndex)),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE)),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE)),
+                        nullToEmpty(cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_EVENT_GPS_ADDRESS)))
                 ));
             }
         }
@@ -602,7 +641,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         nullToEmpty(cursor.getString(
                                 cursor.getColumnIndexOrThrow(COLUMN_CONTACT_EMAIL))),
                         nullToEmpty(cursor.getString(
-                                cursor.getColumnIndexOrThrow(COLUMN_CONTACT_PHONE)))
+                                cursor.getColumnIndexOrThrow(COLUMN_CONTACT_PHONE))),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LATITUDE)),
+                        cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE))
+                                ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_EVENT_LONGITUDE)),
+                        nullToEmpty(cursor.getString(
+                                cursor.getColumnIndexOrThrow(COLUMN_EVENT_GPS_ADDRESS)))
                 );
             }
         }
@@ -931,6 +976,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         values.put(COLUMN_EVENT_DESCRIPTION, event.getDescription());
         values.put(COLUMN_CONTACT_EMAIL, event.getContactEmail());
         values.put(COLUMN_CONTACT_PHONE, event.getContactPhone());
+        if (event.getLatitude() == null) values.putNull(COLUMN_EVENT_LATITUDE);
+        else values.put(COLUMN_EVENT_LATITUDE, event.getLatitude());
+        if (event.getLongitude() == null) values.putNull(COLUMN_EVENT_LONGITUDE);
+        else values.put(COLUMN_EVENT_LONGITUDE, event.getLongitude());
+        values.put(COLUMN_EVENT_GPS_ADDRESS, event.getGpsAddress());
 
         return values;
     }
@@ -1246,7 +1296,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         cursor.getColumnIndexOrThrow(COLUMN_SESSION_TYPE)),
                 nullToEmpty(cursor.getString(
                         cursor.getColumnIndexOrThrow(COLUMN_SESSION_DESCRIPTION))),
-                eventId
+                eventId,
+                cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_SESSION_LATITUDE))
+                        ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_SESSION_LATITUDE)),
+                cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_SESSION_LONGITUDE))
+                        ? null : cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_SESSION_LONGITUDE)),
+                nullToEmpty(cursor.getString(
+                        cursor.getColumnIndexOrThrow(COLUMN_SESSION_GPS_ADDRESS)))
         );
     }
 
@@ -1269,6 +1325,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         } else {
             values.putNull(COLUMN_SESSION_EVENT_ID);
         }
+
+        if (session.getLatitude() == null) values.putNull(COLUMN_SESSION_LATITUDE);
+        else values.put(COLUMN_SESSION_LATITUDE, session.getLatitude());
+        if (session.getLongitude() == null) values.putNull(COLUMN_SESSION_LONGITUDE);
+        else values.put(COLUMN_SESSION_LONGITUDE, session.getLongitude());
+        values.put(COLUMN_SESSION_GPS_ADDRESS, session.getGpsAddress());
 
         return values;
     }
@@ -1434,4 +1496,3 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return value == null ? "" : value;
     }
 }
-
