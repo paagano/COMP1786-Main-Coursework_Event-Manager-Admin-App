@@ -17,9 +17,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-
-
-
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -591,6 +588,7 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("event_description", event.getDescription());
         intent.putExtra("event_contact_email", event.getContactEmail());
         intent.putExtra("event_contact_phone", event.getContactPhone());
+
         if (event.getLatitude() != null && event.getLongitude() != null) {
             intent.putExtra("event_latitude", event.getLatitude());
             intent.putExtra("event_longitude", event.getLongitude());
